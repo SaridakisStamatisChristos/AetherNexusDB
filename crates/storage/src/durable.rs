@@ -37,5 +37,20 @@ impl DurableDb{
   let data=encode(&changes)?;let mut s=self.0.lock().map_err(|_|Error::Corrupt)?;
   let seq=s.wal.append(&data)?;apply(&mut s.rows,changes);Ok(seq)
  }
+ // Write a self-contained compacted generation to a caller-owned empty file.
+ // The original remains authoritative until the caller publishes the new generation.
+ pub fn checkpoint(&self,file:File)->Result<u64>{
+  let s=self.0.lock().map_err(|_|Error::Corrupt)?;
+  if file.metadata()?.len()!=0{return Err(Error::Bounds);}
+  let mut w=Wal::open(file,|_,_|Ok(()))?;
+  let mut batch=Vec::new();
+  for(id,r)in &s.rows{
+   let entry=encode(&[Mutation::Put(*id,r.clone())])?;
+   if batch.len()+entry.len()>crate::wal::MAX_BATCH{w.append(&batch)?;batch.clear();}
+   batch.extend_from_slice(&entry);
+  }
+  w.append(&batch)?;
+  Ok(s.wal.last_sequence())
+ }
  pub fn get(&self,id:RecordId)->Result<Option<Record>>{Ok(self.0.lock().map_err(|_|Error::Corrupt)?.rows.get(&id).cloned())}
 }

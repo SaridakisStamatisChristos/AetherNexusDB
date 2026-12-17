@@ -26,3 +26,21 @@ fn checksum_rejects_corruption(){
  let mut f=t.open();f.seek(SeekFrom::Start(20)).unwrap();f.write_all(b"X").unwrap();drop(f);
  assert!(Wal::open(t.open(),|_,_|Ok(())).is_err());
 }
+
+#[test]
+fn compact_generation(){
+ let t=Temp::new();let target=t.0.with_extension("checkpoint");
+ let _=std::fs::remove_file(&target);
+ let db=DurableDb::open(t.open()).unwrap();
+ let r=Record{key:vec![3],value:vec![4]};
+ db.commit(vec![Mutation::Put(RecordId(1),r.clone()),Mutation::Put(RecordId(2),r.clone())]).unwrap();
+ db.commit(vec![Mutation::Delete(RecordId(1))]).unwrap();
+ let f=OpenOptions::new().read(true).write(true).create_new(true).open(&target).unwrap();
+ assert_eq!(db.checkpoint(f).unwrap(),2);
+ let f=OpenOptions::new().read(true).write(true).open(&target).unwrap();
+ let compact=DurableDb::open(f).unwrap();
+ assert_eq!(compact.get(RecordId(1)).unwrap(),None);
+ assert_eq!(compact.get(RecordId(2)).unwrap(),Some(r.clone()));
+ assert_eq!(db.get(RecordId(2)).unwrap(),Some(r));
+ drop(compact);std::fs::remove_file(target).unwrap();
+}
