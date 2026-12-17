@@ -1,4 +1,4 @@
 # Campaign status
 A–E IN_PROGRESS: integration gaps remain.
-F IN_PROGRESS: durable version-chain and version-aware secondary index integration implemented; CI pending. Historical restart persistence, packed index integration, crash-released ownership, Windows directory durability and power-loss qualification remain open.
+F IMPLEMENTED_PENDING_QUALIFICATION: WAL, recovery, checkpoint publication, historical MVCC, retention, packed checkpoint index, OS locks and process-crash boundary tests. Unix recycling implemented. Windows recycling intentionally unavailable pending physical durability evidence. Physical power-loss tests not executed. Latest integrated CI pending. Do not mark VERIFIED until evidence exists.
 G–T NOT_STARTED.

@@ -33,12 +33,13 @@ fn durable_rename(from:&Path,to:&Path)->Result<()>{
  // MOVEFILE_WRITE_THROUGH; never replace an existing committed marker.
  if unsafe{MoveFileExW(a.as_ptr(),b.as_ptr(),8)}==0{return Err(std::io::Error::last_os_error().into());}Ok(())
 }
-fn publish(dir:&Path,n:u64)->Result<()>{
+fn publish_observed(dir:&Path,n:u64,mut observe:impl FnMut(&str))->Result<()>{
  let mut b=n.to_le_bytes().to_vec();b.extend_from_slice(&checksum(&b).to_le_bytes());
  let tmp=dir.join(format!("pending-{n:020}"));
- let mut f=create(&tmp)?;f.write_all(&b)?;f.sync_all()?;drop(f);
- durable_rename(&tmp,&marker(dir,n))?;sync_dir(dir)
+ let mut f=create(&tmp)?;f.write_all(&b)?;f.sync_all()?;drop(f);observe("marker-synced");
+ durable_rename(&tmp,&marker(dir,n))?;observe("marker-renamed");sync_dir(dir)
 }
+fn publish(dir:&Path,n:u64)->Result<()>{publish_observed(dir,n, |_| {})}
 impl Generations{
  pub fn open(dir:&Path)->Result<Self>{
   fs::create_dir_all(dir)?;
@@ -91,7 +92,7 @@ impl Generations{
   let it=self.dir.join(format!("index-pending-{n:020}"));if it.exists(){fs::remove_file(&it)?;}
   let mut index=crate::packed::PackedIndex::build(create(&it)?,INDEX_PAGES,entries.clone())?;
   index.verify_records(entries)?;drop(index);durable_rename(&it,&ip)?;observe("index-synced");sync_dir(&self.dir)?;observe("before-publish");
-  publish(&self.dir,n)?;observe("after-publish");
+  publish_observed(&self.dir,n,&mut observe)?;observe("after-publish");
   self.db=db;self.generation=n;self.failed=false;
   Ok(())
  }
