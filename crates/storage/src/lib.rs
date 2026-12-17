@@ -1,3 +1,5 @@
+pub mod wal;
+pub mod durable;
 pub mod mvcc;
 pub mod transaction;
 pub mod packed;

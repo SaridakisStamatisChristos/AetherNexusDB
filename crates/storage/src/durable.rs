@@ -1,0 +1,41 @@
+use crate::{Error,Result,wal::Wal,heap::RecordId,transaction::Record};
+use std::{collections::BTreeMap,fs::File,sync::Mutex};
+pub enum Mutation{Put(RecordId,Record),Delete(RecordId)}
+fn encode(changes:&[Mutation])->Result<Vec<u8>>{
+ let mut b=Vec::new();
+ for c in changes{
+  match c{
+   Mutation::Put(id,r)=>{if r.key.len()>512||r.value.len()>4071{return Err(Error::Bounds);}b.push(1);b.extend_from_slice(&id.0.to_le_bytes());b.extend_from_slice(&(r.key.len() as u32).to_le_bytes());b.extend_from_slice(&(r.value.len() as u32).to_le_bytes());b.extend_from_slice(&r.key);b.extend_from_slice(&r.value);}
+   Mutation::Delete(id)=>{b.push(0);b.extend_from_slice(&id.0.to_le_bytes());}
+  }
+  if b.len()>crate::wal::MAX_BATCH{return Err(Error::Bounds);}
+ }Ok(b)
+}
+fn decode(mut b:&[u8])->Result<Vec<Mutation>>{
+ let mut out=Vec::new();
+ while !b.is_empty(){
+  if b.len()<9{return Err(Error::Corrupt);}
+  let kind=b[0];let id=RecordId(u64::from_le_bytes(b[1..9].try_into().unwrap()));b=&b[9..];
+  match kind{
+   0=>out.push(Mutation::Delete(id)),
+   1=>{if b.len()<8{return Err(Error::Corrupt);}let k=u32::from_le_bytes(b[..4].try_into().unwrap()) as usize;let v=u32::from_le_bytes(b[4..8].try_into().unwrap()) as usize;b=&b[8..];if k>512||v>4071||b.len()<k+v{return Err(Error::Corrupt);}out.push(Mutation::Put(id,Record{key:b[..k].to_vec(),value:b[k..k+v].to_vec()}));b=&b[k+v..];}
+   _=>return Err(Error::Corrupt)
+  }
+ }Ok(out)
+}
+fn apply(rows:&mut BTreeMap<RecordId,Record>,changes:Vec<Mutation>){
+ for c in changes{match c{Mutation::Put(id,r)=>{rows.insert(id,r);},Mutation::Delete(id)=>{rows.remove(&id);}}}
+}
+struct State{wal:Wal,rows:BTreeMap<RecordId,Record>}
+pub struct DurableDb(Mutex<State>);
+impl DurableDb{
+ pub fn open(file:File)->Result<Self>{
+  let mut rows=BTreeMap::new();let wal=Wal::open(file,|_,b|{apply(&mut rows,decode(b)?);Ok(())})?;
+  Ok(Self(Mutex::new(State{wal,rows})))
+ }
+ pub fn commit(&self,changes:Vec<Mutation>)->Result<u64>{
+  let data=encode(&changes)?;let mut s=self.0.lock().map_err(|_|Error::Corrupt)?;
+  let seq=s.wal.append(&data)?;apply(&mut s.rows,changes);Ok(seq)
+ }
+ pub fn get(&self,id:RecordId)->Result<Option<Record>>{Ok(self.0.lock().map_err(|_|Error::Corrupt)?.rows.get(&id).cloned())}
+}

@@ -1,0 +1,2 @@
+# WAL reference
+Single-owner append-only file, bounded checksummed transaction frames, sequential replay and sync-before-publication. Complete frames are commit markers; incomplete final frames are truncated on reopen. Complete corrupt frames fail closed. Sync failure has uncertain outcome. DurableDb replays into a volatile map and does not yet share MVCC, heap, or packed index state. No checkpoint, log recycling, directory fsync, or multiprocess locking yet. Tests simulate truncation, not real power loss.
