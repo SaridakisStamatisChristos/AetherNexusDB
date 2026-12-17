@@ -1,0 +1,2 @@
+# Transaction reference engine
+In-memory snapshot copies, read-your-writes, globally validated write commits, atomic base/index publication under a mutex. Read-only transactions observe their begin snapshot. Global epoch validation is conservative serializable optimistic concurrency control; disjoint writers may conflict. Aborted allocations leave ID gaps. No disk durability, persistent heap integration, fine-grained locks or bounded snapshot memory yet. This is a reference implementation for subsequent MVCC and WAL integration.

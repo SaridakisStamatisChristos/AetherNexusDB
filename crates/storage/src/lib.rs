@@ -1,3 +1,4 @@
+pub mod transaction;
 pub mod packed;
 pub mod index;
 pub mod buffer;
