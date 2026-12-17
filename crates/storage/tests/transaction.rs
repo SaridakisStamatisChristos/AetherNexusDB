@@ -22,6 +22,6 @@ fn phantom_conflict(){
 #[test]
 fn concurrent_retry(){
  let db=Database::default();let mut ts=vec![];
- for _ in 0..4{let db=db.clone();ts.push(std::thread::spawn(move||{for _ in 0..50{loop{let mut t=db.begin().unwrap();t.insert(r(1,1)).unwrap();match t.commit(){Ok(_)=>break,Err(CommitError::Conflict)=>continue,Err(e)=>panic!("{e:?}")}}}));}
+ for _ in 0..4{let db=db.clone();ts.push(std::thread::spawn(move||{for _ in 0..50{loop{let mut t=db.begin().unwrap();t.insert(r(1,1)).unwrap();match t.commit(){Ok(_)=>break,Err(CommitError::Conflict)=>continue,Err(e)=>panic!("{e:?}")}}}}));}
  for t in ts{t.join().unwrap();}assert_eq!(db.lookup(&[1]).unwrap().len(),200);db.verify().unwrap();
 }
