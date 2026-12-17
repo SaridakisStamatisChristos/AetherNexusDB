@@ -1,0 +1,2 @@
+# Publication boundary qualification
+Subprocess tests terminate without Rust destructors after WAL sync, index sync, immediately before publication and after publication. They require the exact exit code, check generation selection, acknowledged data, and successful retry/reopen. This tests process termination, not loss of device caches. Windows recycling remains disabled pending directory-entry durability qualification.

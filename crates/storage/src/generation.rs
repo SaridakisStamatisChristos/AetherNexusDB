@@ -72,7 +72,9 @@ impl Generations{
  pub fn records(&self)->Result<Vec<(RecordId,Record)>>{self.db.records()}
  pub fn generation(&self)->u64{self.generation}
  pub fn compact(&mut self)->Result<()>{let floor=self.db.baseline()?.0;self.compact_retained(floor)}
- pub fn compact_retained(&mut self,floor:u64)->Result<()>{
+ pub fn compact_retained(&mut self,floor:u64)->Result<()>{self.compact_observed(floor, |_| {})}
+ /// Observer runs at publication boundaries; must not reenter the database.
+ pub fn compact_observed(&mut self,floor:u64,mut observe:impl FnMut(&str))->Result<()>{
   if self.failed{return Err(Error::Corrupt);}
   self.failed=true;
   let n=self.generation.checked_add(1).ok_or(Error::Bounds)?;
@@ -81,13 +83,13 @@ impl Generations{
   if marker(&self.dir,n).exists(){return Err(Error::Corrupt);}
   if p.exists(){fs::remove_file(&p)?;}
   let pending=self.dir.join(format!("pending-{n:020}"));if pending.exists(){fs::remove_file(pending)?;}
-  self.db.checkpoint_retained(create(&p)?,floor)?;sync_dir(&self.dir)?;
+  self.db.checkpoint_retained(create(&p)?,floor)?;observe("wal-synced");sync_dir(&self.dir)?;
   let db=DurableDb::open(open_log(&p)?)?;
   let ip=index_path(&self.dir,n);if ip.exists(){fs::remove_file(&ip)?;}
   let entries:Vec<_>=db.records()?.into_iter().map(|(id,r)|(r.key,id)).collect();
   let mut index=crate::packed::PackedIndex::build(create(&ip)?,INDEX_PAGES,entries.clone())?;
-  index.verify_records(entries)?;drop(index);sync_dir(&self.dir)?;
-  publish(&self.dir,n)?;
+  index.verify_records(entries)?;drop(index);observe("index-synced");sync_dir(&self.dir)?;observe("before-publish");
+  publish(&self.dir,n)?;observe("after-publish");
   self.db=db;self.generation=n;self.failed=false;
   Ok(())
  }
