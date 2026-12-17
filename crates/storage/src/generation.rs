@@ -11,6 +11,8 @@ impl Owner{
  }
 }
 fn log(dir:&Path,n:u64)->PathBuf{dir.join(format!("wal-{n:020}"))}
+fn index_path(dir:&Path,n:u64)->PathBuf{dir.join(format!("index-{n:020}"))}
+const INDEX_PAGES:u64=1<<32;
 fn marker(dir:&Path,n:u64)->PathBuf{dir.join(format!("commit-{n:020}"))}
 fn open_log(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).open(p)?)}
 fn create(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).create_new(true).open(p)?)}
@@ -46,6 +48,8 @@ impl Generations{
    sync_dir(dir)?;publish(dir,0)?;0
   }};
   let db=DurableDb::open(open_log(&log(dir,n))?)?;
+  let ip=index_path(dir,n);
+  if ip.exists(){crate::packed::PackedIndex::open(open_log(&ip)?,INDEX_PAGES)?;}
   Ok(Self{dir:dir.to_owned(),generation:n,db,failed:false,_owner:owner})
  }
  pub fn get(&self,id:RecordId)->Result<Option<Record>>{self.db.get(id)}
@@ -63,6 +67,10 @@ impl Generations{
   let pending=self.dir.join(format!("pending-{n:020}"));if pending.exists(){fs::remove_file(pending)?;}
   self.db.checkpoint(create(&p)?)?;sync_dir(&self.dir)?;
   let db=DurableDb::open(open_log(&p)?)?;
+  let ip=index_path(&self.dir,n);if ip.exists(){fs::remove_file(&ip)?;}
+  let entries:Vec<_>=db.records()?.into_iter().map(|(id,r)|(r.key,id)).collect();
+  let mut index=crate::packed::PackedIndex::build(create(&ip)?,INDEX_PAGES,entries.clone())?;
+  index.verify_records(entries)?;drop(index);sync_dir(&self.dir)?;
   publish(&self.dir,n)?;
   self.db=db;self.generation=n;self.failed=false;
   Ok(())
@@ -77,7 +85,7 @@ impl Generations{
    let mut count=0;
    for e in fs::read_dir(&self.dir)?{
     let e=e?;let name=e.file_name();let name=name.to_string_lossy();
-    if let Some(s)=name.strip_prefix("wal-"){
+    if let Some(s)=name.strip_prefix("wal-").or_else(||name.strip_prefix("index-")){
      if let Ok(n)=s.parse::<u64>(){if n<self.generation&&s==format!("{n:020}"){fs::remove_file(e.path())?;count+=1;}}
     }
    }

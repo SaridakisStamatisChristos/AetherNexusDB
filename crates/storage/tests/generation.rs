@@ -9,7 +9,7 @@ fn generation_switch_and_orphan(){
  std::fs::write(dir.join("wal-00000000000000000001"),b"orphan").unwrap();
  drop(db);let mut db=Generations::open(&dir).unwrap();
  assert_eq!(db.generation(),0);assert_eq!(db.get(RecordId(7)).unwrap(),Some(r.clone()));
- db.compact().unwrap();assert_eq!(db.generation(),1);
+ db.compact().unwrap();assert_eq!(db.generation(),1);assert!(dir.join("index-00000000000000000001").exists());
  db.commit(vec![Mutation::Put(RecordId(8),r.clone())]).unwrap();
  #[cfg(unix)] assert_eq!(db.recycle().unwrap(),1);
  drop(db);let db=Generations::open(&dir).unwrap();

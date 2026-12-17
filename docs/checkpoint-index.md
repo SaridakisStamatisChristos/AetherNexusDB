@@ -1,0 +1,2 @@
+# Checkpoint packed index
+Compaction builds and syncs a packed B+ tree from the exact compacted WAL state, verifies all entries before publishing the generation, and validates the tree structure on reopen. Subsequent WAL writes may change rows, so the checkpoint index is not treated as the current index; current MVCC index is rebuilt from WAL. Legacy generations may lack an index. Unix recycling removes obsolete index files alongside logs. Historical version persistence and Windows power-loss guarantees remain outstanding.
