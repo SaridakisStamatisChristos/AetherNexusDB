@@ -1,3 +1,4 @@
+pub mod heap;
 use std::io::{self, Read, Write, Seek, SeekFrom};
 use std::fs::File;
 pub const PAGE_SIZE: usize = 4096;
