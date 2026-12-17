@@ -1,3 +1,4 @@
+pub mod mvcc;
 pub mod transaction;
 pub mod packed;
 pub mod index;

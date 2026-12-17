@@ -1,0 +1,2 @@
+# MVCC reference engine
+Version chains with commit epochs, registered snapshots, read-your-writes, tombstones and oldest-snapshot reclamation. Begin does not copy records. Global epoch conflict validation preserves conservative serializable writes. Range scans currently traverse chains rather than a versioned index. Storage is volatile, separate from the earlier transaction reference and heap; WAL and persistent integration remain open.
