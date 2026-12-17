@@ -1,0 +1,2 @@
+# Index scope
+In-memory ordered B+ style tree with bounded node entry counts, split and opportunistic merge; not yet packed on disk, no minimum occupancy guarantee or leaf links. Range results materialize and use half-open byte-key bounds. Hash, byte trie and sparse word bitmap are in-memory. Transaction hooks, persistence, bounded key lengths, cursor streaming and independent integrity checker remain open. Byte trie deletion does not prune nodes.

@@ -1,3 +1,4 @@
+pub mod index;
 pub mod buffer;
 pub mod heap;
 use std::io::{self, Read, Write, Seek, SeekFrom};
