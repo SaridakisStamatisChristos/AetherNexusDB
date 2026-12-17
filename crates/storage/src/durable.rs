@@ -1,5 +1,6 @@
 use crate::{Error,Result,wal::Wal,heap::RecordId,transaction::Record};
 use std::{collections::BTreeMap,fs::File,sync::Mutex};
+#[derive(Clone)]
 pub enum Mutation{Put(RecordId,Record),Delete(RecordId)}
 fn encode(changes:&[Mutation])->Result<Vec<u8>>{
  let mut b=Vec::new();
@@ -26,16 +27,16 @@ fn decode(mut b:&[u8])->Result<Vec<Mutation>>{
 fn apply(rows:&mut BTreeMap<RecordId,Record>,changes:Vec<Mutation>){
  for c in changes{match c{Mutation::Put(id,r)=>{rows.insert(id,r);},Mutation::Delete(id)=>{rows.remove(&id);}}}
 }
-struct State{wal:Wal,rows:BTreeMap<RecordId,Record>}
+struct State{wal:Wal,rows:BTreeMap<RecordId,Record>,history:Vec<Vec<Mutation>>}
 pub struct DurableDb(Mutex<State>);
 impl DurableDb{
  pub fn open(file:File)->Result<Self>{
-  let mut rows=BTreeMap::new();let wal=Wal::open(file,|_,b|{apply(&mut rows,decode(b)?);Ok(())})?;
-  Ok(Self(Mutex::new(State{wal,rows})))
+  let mut rows=BTreeMap::new();let mut history=Vec::new();let wal=Wal::open(file,|_,b|{let changes=decode(b)?;apply(&mut rows,changes.clone());history.push(changes);Ok(())})?;
+  Ok(Self(Mutex::new(State{wal,rows,history})))
  }
  pub fn commit(&self,changes:Vec<Mutation>)->Result<u64>{
   let data=encode(&changes)?;let mut s=self.0.lock().map_err(|_|Error::Corrupt)?;
-  let seq=s.wal.append(&data)?;apply(&mut s.rows,changes);Ok(seq)
+  let seq=s.wal.append(&data)?;apply(&mut s.rows,changes.clone());s.history.push(changes);Ok(seq)
  }
  // Write a self-contained compacted generation to a caller-owned empty file.
  // The original remains authoritative until the caller publishes the new generation.
@@ -51,6 +52,11 @@ impl DurableDb{
   }
   w.append(&batch)?;
   Ok(s.wal.last_sequence())
+ }
+ pub fn history(&self)->Result<Vec<Vec<Mutation>>>{Ok(self.0.lock().map_err(|_|Error::Corrupt)?.history.clone())}
+ pub fn checkpoint_history(&self,file:File)->Result<()> {
+ let s=self.0.lock().map_err(|_|Error::Corrupt)?;if file.metadata()?.len()!=0{return Err(Error::Bounds);}
+ let mut w=Wal::open(file,|_,_|Ok(()))?;for batch in &s.history{w.append(&encode(batch)?)?;}Ok(())
  }
  pub fn records(&self)->Result<Vec<(RecordId,Record)>>{
   Ok(self.0.lock().map_err(|_|Error::Corrupt)?.rows.iter().map(|(id,r)|(*id,r.clone())).collect())

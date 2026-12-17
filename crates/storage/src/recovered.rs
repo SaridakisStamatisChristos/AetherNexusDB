@@ -3,7 +3,7 @@ use crate::{Error,Result,generation::Generations,durable::Mutation,heap::RecordI
 use std::{collections::{BTreeMap,BTreeSet},path::Path,sync::{Arc,Mutex}};
 struct Version{epoch:u64,value:Option<Record>}
 #[derive(Default)]
-struct View{chains:BTreeMap<RecordId,Vec<Version>>,index:BTreeMap<Vec<u8>,BTreeSet<RecordId>>,active:BTreeMap<u64,usize>,epoch:u64}
+struct View{chains:BTreeMap<RecordId,Vec<Version>>,index:BTreeMap<Vec<u8>,BTreeSet<RecordId>>,active:BTreeMap<u64,usize>,epoch:u64,floor:u64}
 impl View{
  fn visible(&self,id:RecordId,epoch:u64)->Option<&Record>{
   let c=self.chains.get(&id)?;let n=c.partition_point(|v|v.epoch<=epoch);
@@ -19,6 +19,7 @@ struct State{disk:Generations,failed:bool}
 pub struct Recovered{state:Mutex<State>,view:Arc<Mutex<View>>}
 pub struct Snapshot{view:Arc<Mutex<View>>,epoch:u64}
 impl Snapshot{
+ pub fn epoch(&self)->u64{self.epoch}
  pub fn get(&self,id:RecordId)->Option<Record>{self.view.lock().ok()?.visible(id,self.epoch).cloned()}
  pub fn lookup(&self,key:&[u8])->Vec<RecordId>{
   let Ok(v)=self.view.lock()else{return vec![];};
@@ -31,8 +32,13 @@ impl Drop for Snapshot{
 impl Recovered{
  pub fn open(path:&Path)->Result<Self>{
   let disk=Generations::open(path)?;let mut view=View::default();
-  for(id,r)in disk.records()?{view.apply(Mutation::Put(id,r),0);}
+  for batch in disk.history()?{let epoch=view.epoch.checked_add(1).ok_or(Error::Bounds)?;for c in batch{view.apply(c,epoch);}view.epoch=epoch;}
   Ok(Self{state:Mutex::new(State{disk,failed:false}),view:Arc::new(Mutex::new(view))})
+ }
+ pub fn snapshot_at(&self,epoch:u64)->Result<Snapshot>{
+ let s=self.state.lock().map_err(|_|Error::Corrupt)?;if s.failed{return Err(Error::Corrupt);}
+ let mut v=self.view.lock().map_err(|_|Error::Corrupt)?;if epoch>v.epoch||epoch<v.floor{return Err(Error::Bounds);}
+ let n=v.active.entry(epoch).or_default();*n=n.checked_add(1).ok_or(Error::Bounds)?;Ok(Snapshot{view:self.view.clone(),epoch})
  }
  pub fn snapshot(&self)->Result<Snapshot>{
   let s=self.state.lock().map_err(|_|Error::Corrupt)?;if s.failed{return Err(Error::Corrupt);}
@@ -51,7 +57,7 @@ impl Recovered{
  }
  pub fn collect(&self)->Result<usize>{
   let mut v=self.view.lock().map_err(|_|Error::Corrupt)?;
-  let floor=v.active.keys().next().copied().unwrap_or(v.epoch);let mut removed=0;
+  let floor=v.active.keys().next().copied().unwrap_or(v.epoch);v.floor=floor;let mut removed=0;
   v.chains.retain(|_,c|{
    let cut=c.partition_point(|x|x.epoch<=floor).saturating_sub(1);
    c.drain(..cut);removed+=cut;

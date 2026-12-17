@@ -1,0 +1,2 @@
+# Historical recovery
+Managed checkpoints retain every committed WAL batch in original order, including tombstones. Recovered reconstructs epoch-indexed version chains and exposes snapshot_at. In-memory collection advances a process-local floor; reopening restores retained history. This deliberately trades disk compaction and memory for correctness; durable retention policy and bounded history storage remain future work. Legacy compacted generations cannot recover history previously discarded.

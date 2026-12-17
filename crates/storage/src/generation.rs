@@ -54,6 +54,7 @@ impl Generations{
  }
  pub fn get(&self,id:RecordId)->Result<Option<Record>>{self.db.get(id)}
  pub fn commit(&mut self,changes:Vec<Mutation>)->Result<u64>{if self.failed{return Err(Error::Corrupt);}self.db.commit(changes)}
+ pub fn history(&self)->Result<Vec<Vec<Mutation>>>{self.db.history()}
  pub fn records(&self)->Result<Vec<(RecordId,Record)>>{self.db.records()}
  pub fn generation(&self)->u64{self.generation}
  pub fn compact(&mut self)->Result<()>{
@@ -65,7 +66,7 @@ impl Generations{
   if marker(&self.dir,n).exists(){return Err(Error::Corrupt);}
   if p.exists(){fs::remove_file(&p)?;}
   let pending=self.dir.join(format!("pending-{n:020}"));if pending.exists(){fs::remove_file(pending)?;}
-  self.db.checkpoint(create(&p)?)?;sync_dir(&self.dir)?;
+  self.db.checkpoint_history(create(&p)?)?;sync_dir(&self.dir)?;
   let db=DurableDb::open(open_log(&p)?)?;
   let ip=index_path(&self.dir,n);if ip.exists(){fs::remove_file(&ip)?;}
   let entries:Vec<_>=db.records()?.into_iter().map(|(id,r)|(r.key,id)).collect();
