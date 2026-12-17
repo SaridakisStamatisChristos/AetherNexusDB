@@ -56,7 +56,7 @@ impl Generations{
   }
   let n=match latest{Some(n)=>n,None=>{
    // Only an empty or interrupted initial generation can be initialized.
-   let p=log(dir,0);if p.exists(){if fs::metadata(&p)?.len()!=0{return Err(Error::Corrupt);}}else{create(&p)?.sync_all()?;}
+   let p=log(dir,0);if p.exists(){if fs::metadata(&p)?.len()!=0{return Err(Error::Corrupt);}}else{let tmp=dir.join("initial-wal-pending");if tmp.exists(){fs::remove_file(&tmp)?;}create(&tmp)?.sync_all()?;durable_rename(&tmp,&p)?;}
    let pending=dir.join(format!("pending-{:020}",0));if pending.exists(){fs::remove_file(pending)?;}
    sync_dir(dir)?;publish(dir,0)?;0
   }};
@@ -83,12 +83,14 @@ impl Generations{
   if marker(&self.dir,n).exists(){return Err(Error::Corrupt);}
   if p.exists(){fs::remove_file(&p)?;}
   let pending=self.dir.join(format!("pending-{n:020}"));if pending.exists(){fs::remove_file(pending)?;}
-  self.db.checkpoint_retained(create(&p)?,floor)?;observe("wal-synced");sync_dir(&self.dir)?;
+  let wp=self.dir.join(format!("wal-pending-{n:020}"));if wp.exists(){fs::remove_file(&wp)?;}
+  self.db.checkpoint_retained(create(&wp)?,floor)?;durable_rename(&wp,&p)?;observe("wal-synced");sync_dir(&self.dir)?;
   let db=DurableDb::open(open_log(&p)?)?;
   let ip=index_path(&self.dir,n);if ip.exists(){fs::remove_file(&ip)?;}
   let entries:Vec<_>=db.records()?.into_iter().map(|(id,r)|(r.key,id)).collect();
-  let mut index=crate::packed::PackedIndex::build(create(&ip)?,INDEX_PAGES,entries.clone())?;
-  index.verify_records(entries)?;drop(index);observe("index-synced");sync_dir(&self.dir)?;observe("before-publish");
+  let it=self.dir.join(format!("index-pending-{n:020}"));if it.exists(){fs::remove_file(&it)?;}
+  let mut index=crate::packed::PackedIndex::build(create(&it)?,INDEX_PAGES,entries.clone())?;
+  index.verify_records(entries)?;drop(index);durable_rename(&it,&ip)?;observe("index-synced");sync_dir(&self.dir)?;observe("before-publish");
   publish(&self.dir,n)?;observe("after-publish");
   self.db=db;self.generation=n;self.failed=false;
   Ok(())
