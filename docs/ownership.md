@@ -1,0 +1,1 @@
+OS-backed exclusive file lock, released when the handle closes or process exits. Lock file is retained to avoid inode replacement races. Rust 1.89 minimum for standard library file locking. Existing sentinel installations must be offline during migration. Windows directory durability and packed index integration remain open.

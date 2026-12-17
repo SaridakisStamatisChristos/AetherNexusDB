@@ -2,9 +2,14 @@
 use crate::{Error,Result,checksum,durable::{DurableDb,Mutation},heap::RecordId,transaction::Record};
 use std::{fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf}};
 pub struct Generations{dir:PathBuf,generation:u64,db:DurableDb,failed:bool,_owner:Owner}
-struct Owner{path:PathBuf,_file:Option<File>}
-impl Owner{fn acquire(dir:&Path)->Result<Self>{let path=dir.join("owner.lock");let file=create(&path)?;Ok(Self{path,_file:Some(file)})}}
-impl Drop for Owner{fn drop(&mut self){drop(self._file.take());let _=fs::remove_file(&self.path);}}
+struct Owner{_file:File}
+impl Owner{
+ fn acquire(dir:&Path)->Result<Self>{
+  let file=OpenOptions::new().read(true).write(true).create(true).truncate(false).open(dir.join("owner.oslock"))?;
+  file.try_lock().map_err(|e|Error::Io(std::io::Error::other(e)))?;
+  Ok(Self{_file:file})
+ }
+}
 fn log(dir:&Path,n:u64)->PathBuf{dir.join(format!("wal-{n:020}"))}
 fn marker(dir:&Path,n:u64)->PathBuf{dir.join(format!("commit-{n:020}"))}
 fn open_log(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).open(p)?)}
