@@ -1,0 +1,2 @@
+# Durable snapshot/index reference
+Recovered couples WAL publication to immutable current-state snapshots and ordered secondary index updates. Reopen rebuilds the index from recovered rows. Old snapshots survive commits in-process. This is copy-on-write full-map reference integration, not persistent version chains or packed indexes. Exclusive create-new owner sentinel rejects concurrent opens; abnormal termination leaves a sentinel requiring operator removal after verifying no live owner. No automatic stale lock removal. Windows directory durability remains unqualified.

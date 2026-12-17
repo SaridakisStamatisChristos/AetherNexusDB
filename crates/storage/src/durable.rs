@@ -52,5 +52,8 @@ impl DurableDb{
   w.append(&batch)?;
   Ok(s.wal.last_sequence())
  }
+ pub fn records(&self)->Result<Vec<(RecordId,Record)>>{
+  Ok(self.0.lock().map_err(|_|Error::Corrupt)?.rows.iter().map(|(id,r)|(*id,r.clone())).collect())
+ }
  pub fn get(&self,id:RecordId)->Result<Option<Record>>{Ok(self.0.lock().map_err(|_|Error::Corrupt)?.rows.get(&id).cloned())}
 }

@@ -1,0 +1,13 @@
+use nexus_storage::{recovered::Recovered,durable::Mutation,heap::RecordId,transaction::Record};
+#[test]
+fn durable_index_and_snapshot(){
+ let dir=std::env::temp_dir().join(format!("nexus-recovered-{}",std::process::id()));let _=std::fs::remove_dir_all(&dir);
+ let db=Recovered::open(&dir).unwrap();assert!(Recovered::open(&dir).is_err());
+ let id=RecordId(1);let a=Record{key:vec![1],value:vec![2]};let b=Record{key:vec![3],value:vec![4]};
+ let empty=db.snapshot().unwrap();assert!(db.commit(&empty,vec![Mutation::Put(id,a.clone())]).unwrap());
+ let old=db.snapshot().unwrap();assert!(db.commit(&old,vec![Mutation::Put(id,b.clone())]).unwrap());
+ assert!(!db.commit(&old,vec![Mutation::Delete(id)]).unwrap());assert_eq!(old.lookup(&[1]),vec![id]);
+ db.compact().unwrap();drop(db);let db=Recovered::open(&dir).unwrap();let now=db.snapshot().unwrap();
+ assert_eq!(now.get(id),Some(&b));assert!(now.lookup(&[1]).is_empty());assert_eq!(now.lookup(&[3]),vec![id]);assert_eq!(old.get(id),Some(&a));
+ drop(db);std::fs::remove_dir_all(dir).unwrap();
+}

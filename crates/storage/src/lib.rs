@@ -1,3 +1,4 @@
+pub mod recovered;
 pub mod generation;
 pub mod wal;
 pub mod durable;

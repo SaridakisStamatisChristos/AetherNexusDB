@@ -1,7 +1,10 @@
 //! Single-owner generation manager. Publication uses immutable numbered markers.
 use crate::{Error,Result,checksum,durable::{DurableDb,Mutation},heap::RecordId,transaction::Record};
 use std::{fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf}};
-pub struct Generations{dir:PathBuf,generation:u64,db:DurableDb,failed:bool}
+pub struct Generations{dir:PathBuf,generation:u64,db:DurableDb,failed:bool,_owner:Owner}
+struct Owner{path:PathBuf,_file:Option<File>}
+impl Owner{fn acquire(dir:&Path)->Result<Self>{let path=dir.join("owner.lock");let file=create(&path)?;Ok(Self{path,_file:Some(file)})}}
+impl Drop for Owner{fn drop(&mut self){drop(self._file.take());let _=fs::remove_file(&self.path);}}
 fn log(dir:&Path,n:u64)->PathBuf{dir.join(format!("wal-{n:020}"))}
 fn marker(dir:&Path,n:u64)->PathBuf{dir.join(format!("commit-{n:020}"))}
 fn open_log(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).open(p)?)}
@@ -19,6 +22,7 @@ fn publish(dir:&Path,n:u64)->Result<()>{
 impl Generations{
  pub fn open(dir:&Path)->Result<Self>{
   fs::create_dir_all(dir)?;
+  let owner=Owner::acquire(dir)?;
   let mut latest=None;
   for e in fs::read_dir(dir)?{
    let e=e?;let name=e.file_name();let name=name.to_string_lossy();
@@ -37,10 +41,11 @@ impl Generations{
    sync_dir(dir)?;publish(dir,0)?;0
   }};
   let db=DurableDb::open(open_log(&log(dir,n))?)?;
-  Ok(Self{dir:dir.to_owned(),generation:n,db,failed:false})
+  Ok(Self{dir:dir.to_owned(),generation:n,db,failed:false,_owner:owner})
  }
  pub fn get(&self,id:RecordId)->Result<Option<Record>>{self.db.get(id)}
  pub fn commit(&mut self,changes:Vec<Mutation>)->Result<u64>{if self.failed{return Err(Error::Corrupt);}self.db.commit(changes)}
+ pub fn records(&self)->Result<Vec<(RecordId,Record)>>{self.db.records()}
  pub fn generation(&self)->u64{self.generation}
  pub fn compact(&mut self)->Result<()>{
   if self.failed{return Err(Error::Corrupt);}
