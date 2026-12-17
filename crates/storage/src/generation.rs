@@ -20,11 +20,24 @@ fn create(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).cr
 fn sync_dir(p:&Path)->Result<()>{File::open(p)?.sync_all()?;Ok(())}
 #[cfg(not(unix))]
 fn sync_dir(_: &Path)->Result<()>{Ok(())}
+#[cfg(not(windows))]
+fn durable_rename(from:&Path,to:&Path)->Result<()>{fs::rename(from,to)?;Ok(())}
+#[cfg(windows)]
+fn durable_rename(from:&Path,to:&Path)->Result<()>{
+ use std::os::windows::ffi::OsStrExt;
+ #[link(name="kernel32")]
+ extern "system"{fn MoveFileExW(existing:*const u16,new:*const u16,flags:u32)->i32;}
+ let a:Vec<u16>=from.as_os_str().encode_wide().chain(Some(0)).collect();
+ let b:Vec<u16>=to.as_os_str().encode_wide().chain(Some(0)).collect();
+ if a[..a.len()-1].contains(&0)||b[..b.len()-1].contains(&0){return Err(Error::Bounds);}
+ // MOVEFILE_WRITE_THROUGH; never replace an existing committed marker.
+ if unsafe{MoveFileExW(a.as_ptr(),b.as_ptr(),8)}==0{return Err(std::io::Error::last_os_error().into());}Ok(())
+}
 fn publish(dir:&Path,n:u64)->Result<()>{
  let mut b=n.to_le_bytes().to_vec();b.extend_from_slice(&checksum(&b).to_le_bytes());
  let tmp=dir.join(format!("pending-{n:020}"));
  let mut f=create(&tmp)?;f.write_all(&b)?;f.sync_all()?;drop(f);
- fs::rename(tmp,marker(dir,n))?;sync_dir(dir)
+ durable_rename(&tmp,&marker(dir,n))?;sync_dir(dir)
 }
 impl Generations{
  pub fn open(dir:&Path)->Result<Self>{

@@ -1,0 +1,2 @@
+# Crash qualification
+Windows marker publication uses MoveFileExW with MOVEFILE_WRITE_THROUGH and no replacement. Unix uses rename and directory fsync. Windows directory entry durability for newly created WAL/index files is not independently established; recycling stays disabled there. Subprocess abort tests exercise acknowledged commits, completed checkpoint publication and OS lock release. They are process-crash tests, not physical power-cut tests. Persistent history is retained without bounds.
