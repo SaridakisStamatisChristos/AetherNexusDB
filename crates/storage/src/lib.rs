@@ -1,3 +1,4 @@
+pub mod generation;
 pub mod wal;
 pub mod durable;
 pub mod mvcc;

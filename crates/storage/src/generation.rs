@@ -1,0 +1,77 @@
+//! Single-owner generation manager. Publication uses immutable numbered markers.
+use crate::{Error,Result,checksum,durable::{DurableDb,Mutation},heap::RecordId,transaction::Record};
+use std::{fs::{self,File,OpenOptions},io::Write,path::{Path,PathBuf}};
+pub struct Generations{dir:PathBuf,generation:u64,db:DurableDb,failed:bool}
+fn log(dir:&Path,n:u64)->PathBuf{dir.join(format!("wal-{n:020}"))}
+fn marker(dir:&Path,n:u64)->PathBuf{dir.join(format!("commit-{n:020}"))}
+fn open_log(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).open(p)?)}
+fn create(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).create_new(true).open(p)?)}
+#[cfg(unix)]
+fn sync_dir(p:&Path)->Result<()>{File::open(p)?.sync_all()?;Ok(())}
+#[cfg(not(unix))]
+fn sync_dir(_: &Path)->Result<()>{Ok(())}
+fn publish(dir:&Path,n:u64)->Result<()>{
+ let mut b=n.to_le_bytes().to_vec();b.extend_from_slice(&checksum(&b).to_le_bytes());
+ let tmp=dir.join(format!("pending-{n:020}"));
+ let mut f=create(&tmp)?;f.write_all(&b)?;f.sync_all()?;drop(f);
+ fs::rename(tmp,marker(dir,n))?;sync_dir(dir)
+}
+impl Generations{
+ pub fn open(dir:&Path)->Result<Self>{
+  fs::create_dir_all(dir)?;
+  let mut latest=None;
+  for e in fs::read_dir(dir)?{
+   let e=e?;let name=e.file_name();let name=name.to_string_lossy();
+   if let Some(s)=name.strip_prefix("commit-"){
+    let n=s.parse::<u64>().map_err(|_|Error::Corrupt)?;
+    if s!=format!("{n:020}"){return Err(Error::Corrupt);}
+    let b=fs::read(e.path())?;
+    if b.len()!=12||b[..8]!=n.to_le_bytes()||checksum(&b[..8])!=u32::from_le_bytes(b[8..].try_into().unwrap()){return Err(Error::Corrupt);}
+    latest=Some(latest.map_or(n,|x:u64|x.max(n)));
+   }
+  }
+  let n=match latest{Some(n)=>n,None=>{
+   // Only an empty or interrupted initial generation can be initialized.
+   let p=log(dir,0);if p.exists(){if fs::metadata(&p)?.len()!=0{return Err(Error::Corrupt);}}else{create(&p)?.sync_all()?;}
+   let pending=dir.join(format!("pending-{:020}",0));if pending.exists(){fs::remove_file(pending)?;}
+   sync_dir(dir)?;publish(dir,0)?;0
+  }};
+  let db=DurableDb::open(open_log(&log(dir,n))?)?;
+  Ok(Self{dir:dir.to_owned(),generation:n,db,failed:false})
+ }
+ pub fn get(&self,id:RecordId)->Result<Option<Record>>{self.db.get(id)}
+ pub fn commit(&mut self,changes:Vec<Mutation>)->Result<u64>{if self.failed{return Err(Error::Corrupt);}self.db.commit(changes)}
+ pub fn generation(&self)->u64{self.generation}
+ pub fn compact(&mut self)->Result<()>{
+  if self.failed{return Err(Error::Corrupt);}
+  self.failed=true;
+  let n=self.generation.checked_add(1).ok_or(Error::Bounds)?;
+  let p=log(&self.dir,n);
+  // An unpublished next generation is disposable under exclusive ownership.
+  if marker(&self.dir,n).exists(){return Err(Error::Corrupt);}
+  if p.exists(){fs::remove_file(&p)?;}
+  let pending=self.dir.join(format!("pending-{n:020}"));if pending.exists(){fs::remove_file(pending)?;}
+  self.db.checkpoint(create(&p)?)?;sync_dir(&self.dir)?;
+  let db=DurableDb::open(open_log(&p)?)?;
+  publish(&self.dir,n)?;
+  self.db=db;self.generation=n;self.failed=false;
+  Ok(())
+ }
+ // Remove obsolete logs only after the new marker is durable. Keep markers.
+ pub fn recycle(&self)->Result<usize>{
+  if self.failed{return Err(Error::Corrupt);}
+  #[cfg(not(unix))]
+  {return Err(Error::Bounds);}
+  #[cfg(unix)]
+  {
+   let mut count=0;
+   for e in fs::read_dir(&self.dir)?{
+    let e=e?;let name=e.file_name();let name=name.to_string_lossy();
+    if let Some(s)=name.strip_prefix("wal-"){
+     if let Ok(n)=s.parse::<u64>(){if n<self.generation&&s==format!("{n:020}"){fs::remove_file(e.path())?;count+=1;}}
+    }
+   }
+   sync_dir(&self.dir)?;Ok(count)
+  }
+ }
+}
