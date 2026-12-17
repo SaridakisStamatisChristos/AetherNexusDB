@@ -1,0 +1,2 @@
+# Buffer contract
+Coarse mutex serializes access and backend operations. Pinned frames cannot be evicted. Dirty frames call the backend barrier before store. The backend must enforce durability; the test backend is in-memory only. Allocator is volatile and standalone: callers must not release a live or cached page. Durable allocation and integration with heap remain open. Capacity bounds frame count, not transient copies or caller memory. No implicit flush on drop.
