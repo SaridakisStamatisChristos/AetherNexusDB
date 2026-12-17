@@ -1,0 +1,2 @@
+# Packed index
+Immutable packed B+ style generations use checksummed pages, child maxima, bounded keys and streaming range traversal. Build writes a new empty file; open checks reachability, ordering, depth and separator consistency. Updates rebuild a generation rather than incrementally modifying disk pages. Publication and crash-safe replacement are not implemented. IndexedRecords stages base and index changes atomically in memory; it is not integrated with Heap or WAL. No durability claim for staged changes.
