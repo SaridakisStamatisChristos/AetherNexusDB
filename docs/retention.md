@@ -1,0 +1,2 @@
+# Durable retention
+Explicit compact_retained(requested_epoch) caps the cutoff at the oldest active snapshot. A checksummed WAL baseline header records the retained epoch, baseline frames materialize live records at that epoch, and subsequent original transaction batches preserve epoch numbering. Reopen rejects historical requests below the persisted floor. Default compaction preserves history. Unix obsolete-generation recycling is separate. This bounds retained history by caller-selected epoch, not by a fixed byte budget.

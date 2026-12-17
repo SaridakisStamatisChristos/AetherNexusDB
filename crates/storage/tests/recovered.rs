@@ -34,3 +34,14 @@ fn historical_reopen_after_checkpoint(){
  assert_eq!(db.snapshot_at(epoch).unwrap().get(id),Some(r));assert_eq!(db.snapshot().unwrap().get(id),None);
  drop(db);std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn retained_floor_survives_reopen(){
+ let dir=std::env::temp_dir().join(format!("nexus-retain-{}",std::process::id()));let _=std::fs::remove_dir_all(&dir);
+ let db=Recovered::open(&dir).unwrap();let id=RecordId(4);
+ let a=db.snapshot().unwrap();assert!(db.commit(&a,vec![Mutation::Put(id,Record{key:vec![1],value:vec![]})]).unwrap());drop(a);
+ let b=db.snapshot().unwrap();assert!(db.commit(&b,vec![Mutation::Delete(id)]).unwrap());
+ assert_eq!(db.compact_retained(2).unwrap(),1);assert!(b.get(id).is_some());drop(b);drop(db);
+ let db=Recovered::open(&dir).unwrap();assert!(db.snapshot_at(0).is_err());assert!(db.snapshot_at(1).unwrap().get(id).is_some());assert_eq!(db.snapshot().unwrap().epoch(),2);assert!(db.snapshot().unwrap().get(id).is_none());
+ drop(db);std::fs::remove_dir_all(dir).unwrap();
+}

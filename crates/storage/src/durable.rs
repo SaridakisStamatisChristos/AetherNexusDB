@@ -27,12 +27,12 @@ fn decode(mut b:&[u8])->Result<Vec<Mutation>>{
 fn apply(rows:&mut BTreeMap<RecordId,Record>,changes:Vec<Mutation>){
  for c in changes{match c{Mutation::Put(id,r)=>{rows.insert(id,r);},Mutation::Delete(id)=>{rows.remove(&id);}}}
 }
-struct State{wal:Wal,rows:BTreeMap<RecordId,Record>,history:Vec<Vec<Mutation>>}
+struct State{wal:Wal,rows:BTreeMap<RecordId,Record>,history:Vec<Vec<Mutation>>,floor:u64,baseline:BTreeMap<RecordId,Record>}
 pub struct DurableDb(Mutex<State>);
 impl DurableDb{
  pub fn open(file:File)->Result<Self>{
-  let mut rows=BTreeMap::new();let mut history=Vec::new();let wal=Wal::open(file,|_,b|{let changes=decode(b)?;apply(&mut rows,changes.clone());history.push(changes);Ok(())})?;
-  Ok(Self(Mutex::new(State{wal,rows,history})))
+  let mut rows=BTreeMap::new();let mut history=Vec::new();let mut floor=0;let mut baseline=BTreeMap::new();let mut prefix=true;let wal=Wal::open(file,|seq,b|{if b.first()==Some(&2){if seq!=1||b.len()!=9{return Err(Error::Corrupt);}floor=u64::from_le_bytes(b[1..].try_into().unwrap());return Ok(());}if b.first()==Some(&3){if !prefix||floor==0{return Err(Error::Corrupt);}let changes=decode(&b[1..])?;apply(&mut baseline,changes.clone());apply(&mut rows,changes);return Ok(());}prefix=false;let changes=decode(b)?;apply(&mut rows,changes.clone());history.push(changes);Ok(())})?;
+  Ok(Self(Mutex::new(State{wal,rows,history,floor,baseline})))
  }
  pub fn commit(&self,changes:Vec<Mutation>)->Result<u64>{
   let data=encode(&changes)?;let mut s=self.0.lock().map_err(|_|Error::Corrupt)?;
@@ -54,9 +54,15 @@ impl DurableDb{
   Ok(s.wal.last_sequence())
  }
  pub fn history(&self)->Result<Vec<Vec<Mutation>>>{Ok(self.0.lock().map_err(|_|Error::Corrupt)?.history.clone())}
- pub fn checkpoint_history(&self,file:File)->Result<()> {
+ pub fn baseline(&self)->Result<(u64,Vec<(RecordId,Record)>)>{let s=self.0.lock().map_err(|_|Error::Corrupt)?;Ok((s.floor,s.baseline.iter().map(|(id,r)|(*id,r.clone())).collect()))}
+ pub fn checkpoint_history(&self,file:File)->Result<()> {let floor=self.0.lock().map_err(|_|Error::Corrupt)?.floor;self.checkpoint_retained(file,floor)}
+ pub fn checkpoint_retained(&self,file:File,floor:u64)->Result<()> {
  let s=self.0.lock().map_err(|_|Error::Corrupt)?;if file.metadata()?.len()!=0{return Err(Error::Bounds);}
- let mut w=Wal::open(file,|_,_|Ok(()))?;for batch in &s.history{w.append(&encode(batch)?)?;}Ok(())
+ let cut=usize::try_from(floor.checked_sub(s.floor).ok_or(Error::Bounds)?).map_err(|_|Error::Bounds)?;if cut>s.history.len(){return Err(Error::Bounds);}
+ let mut rows=s.baseline.clone();for batch in &s.history[..cut]{apply(&mut rows,batch.clone());}
+ let mut w=Wal::open(file,|_,_|Ok(()))?;
+ if floor>0{let mut header=vec![2];header.extend_from_slice(&floor.to_le_bytes());w.append(&header)?;let mut batch=vec![3];for(id,r)in rows{let e=encode(&[Mutation::Put(id,r)])?;if batch.len()+e.len()>crate::wal::MAX_BATCH{w.append(&batch)?;batch=vec![3];}batch.extend(e);}w.append(&batch)?;}
+ for batch in &s.history[cut..]{w.append(&encode(batch)?)?;}Ok(())
  }
  pub fn records(&self)->Result<Vec<(RecordId,Record)>>{
   Ok(self.0.lock().map_err(|_|Error::Corrupt)?.rows.iter().map(|(id,r)|(*id,r.clone())).collect())
