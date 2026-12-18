@@ -390,6 +390,14 @@ fn paged_store_hit_rate_by_pool_size() {
             assert_eq!(r.value, vec![i as u8; 64]);
         }
         let (h1, m1, resident) = db.pool_stats().unwrap();
+        // The richer measurement agrees with the tuple and obeys the pool's own accounting:
+        // every miss added one page, and every page beyond capacity was paid for by one eviction.
+        let m = db.pool_measure().unwrap();
+        assert_eq!((m.hits, m.misses, m.resident_pages), (h1, m1, resident));
+        assert_eq!(m.evictions, m.misses - m.resident_pages as u64);
+        assert_eq!(m.capacity, pool_pages);
+        assert!(m.resident_bytes <= pool_pages * MAX_PAYLOAD);
+        assert_eq!(m.pinned_pages, 0, "nothing is pinned between operations");
         let (hits, misses) = (h1 - h0, m1 - m0);
         assert_eq!(hits + misses, READS as u64, "each get is exactly one pin");
         assert!(resident <= pool_pages);

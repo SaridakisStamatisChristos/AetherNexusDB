@@ -85,6 +85,32 @@ fn commits_survive_reopen_and_epoch_continues_across_restart_and_checkpoint() {
 }
 
 #[test]
+fn a_checkpoint_between_begin_and_commit_neither_conflicts_nor_loses_data() {
+    let _serial = serial();
+    let dir = temp("ckpt");
+    let id;
+    {
+        let db = open(&dir);
+        let mut t = db.begin().unwrap();
+        id = t.insert(rec(1, b"before")).unwrap();
+        t.commit().unwrap();
+        let mut open_txn = db.begin().unwrap();
+        assert!(open_txn.update(id, rec(1, b"after")).unwrap());
+        // Rotates the WAL and rewrites the manifest while a transaction is in flight.
+        db.store().checkpoint().unwrap();
+        let epoch = open_txn
+            .commit()
+            .expect("a checkpoint is not a conflicting writer");
+        assert_eq!(db.store().last_sequence().unwrap(), epoch);
+        db.store().checkpoint().unwrap();
+    }
+    let db = open(&dir);
+    assert_eq!(db.begin().unwrap().get(id), Some(&rec(1, b"after")));
+    db.verify().unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn refused_rolled_back_and_empty_transactions_leave_nothing_on_disk() {
     let _serial = serial();
     let dir = temp("refused");
