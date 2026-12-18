@@ -102,14 +102,21 @@
 - id: B4
   title: "Bounded cache and replacement policy"
   acceptance: "measure hit rate and memory"
-  state: IN_PROGRESS
+  state: VERIFIED
   tests:
     - "crates/storage/tests/buffer.rs::pin_eviction_and_flush"
+    - "crates/storage/tests/buffer_measure.rs::pool_matches_reference_lru_on_random_traces"
+    - "crates/storage/tests/buffer_measure.rs::working_set_that_fits_hits_every_time_after_the_first_pass"
+    - "crates/storage/tests/buffer_measure.rs::cyclic_scan_one_page_larger_than_cache_never_hits"
+    - "crates/storage/tests/buffer_measure.rs::hits_never_decrease_as_the_cache_grows_and_extremes_are_exact"
+    - "crates/storage/tests/buffer_measure.rs::resident_memory_stays_within_capacity_times_max_payload"
+    - "crates/storage/tests/buffer_measure.rs::pins_are_never_evicted_and_a_full_pool_of_pins_refuses_cleanly"
+    - "crates/storage/tests/buffer_measure.rs::paged_store_hit_rate_by_pool_size"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Hit and miss counters exist but no hit-rate or memory measurement is recorded"
-    - "Victim selection scans every frame (O(capacity))"
+    - "evidence/2026-12-18-gates-e3-b4-d4.json"
+  gaps: []
+
 - id: B5
   title: "Concurrent buffer stress"
   acceptance: "verify no lost updates or leaked pins"
@@ -195,10 +202,13 @@
     - "crates/storage/tests/transaction.rs::atomic_and_snapshot"
     - "crates/storage/tests/transaction.rs::conflicts_and_rollback"
     - "crates/storage/tests/paged.rs::process_kill_after_acknowledged_commits"
+    - "crates/storage/tests/paged_txn.rs::refused_rolled_back_and_empty_transactions_leave_nothing_on_disk"
+    - "crates/storage/tests/paged_txn.rs::process_kill_never_exposes_a_state_no_serial_history_could_produce"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
+    - "evidence/2026-12-18-gates-e3-b4-d4.json"
   gaps:
-    - "Transactional API (transaction::Database) is in memory; the durable path takes pre-built batches"
+    - "Durable transactions (paged_txn) are new and cited only here for abort and kill atomicity; commit and abort are not yet checked against the SQL layer or secondary indexes"
 - id: D3
   title: "Catalog and constraints"
   acceptance: "test uniqueness and rollback"
@@ -213,14 +223,30 @@
 - id: D4
   title: "Conservative serializable locking"
   acceptance: "test deadlocks and predicate conflicts"
-  state: IN_PROGRESS
+  state: VERIFIED
   tests:
     - "crates/storage/tests/transaction.rs::phantom_conflict"
+    - "crates/storage/tests/serializable.rs::phantom_variants_database"
+    - "crates/storage/tests/serializable.rs::phantom_variants_mvcc"
+    - "crates/storage/tests/serializable.rs::phantom_variants_paged"
+    - "crates/storage/tests/serializable.rs::cross_ordered_access_cannot_deadlock_database"
+    - "crates/storage/tests/serializable.rs::cross_ordered_access_cannot_deadlock_mvcc"
+    - "crates/storage/tests/serializable.rs::cross_ordered_access_cannot_deadlock_paged"
+    - "crates/storage/tests/serializable.rs::open_transactions_do_not_block_others_database"
+    - "crates/storage/tests/serializable.rs::open_transactions_do_not_block_others_mvcc"
+    - "crates/storage/tests/serializable.rs::open_transactions_do_not_block_others_paged"
+    - "crates/storage/tests/serializable.rs::cancellation_leaves_no_trace_database"
+    - "crates/storage/tests/serializable.rs::cancellation_leaves_no_trace_mvcc"
+    - "crates/storage/tests/serializable.rs::cancellation_leaves_no_trace_paged"
+    - "crates/storage/tests/serializable.rs::disjoint_writers_are_refused_by_design_database"
+    - "crates/storage/tests/serializable.rs::disjoint_writers_are_refused_by_design_mvcc"
+    - "crates/storage/tests/serializable.rs::disjoint_writers_are_refused_by_design_paged"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Uses global commit-epoch validation instead of locking; this deviation needs an ADR"
-    - "No lock order, deadlock or cancellation tests (no locks exist)"
+    - "evidence/2026-12-18-gates-e3-b4-d4.json"
+    - "docs/adr/0003-serializable-by-commit-validation.md"
+  gaps: []
+
 - id: D5
   title: "Transaction API and history checker"
   acceptance: "validate serial schedules"
@@ -258,14 +284,36 @@
 - id: E3
   title: "Serializable validation or locking integration"
   acceptance: "reject write skew and phantoms"
-  state: IN_PROGRESS
+  state: VERIFIED
   tests:
     - "crates/storage/tests/transaction.rs::phantom_conflict"
+    - "crates/storage/tests/serializable.rs::snapshot_isolation_accepts_the_write_skew_schedule"
+    - "crates/storage/tests/serializable.rs::write_skew_by_scan_database"
+    - "crates/storage/tests/serializable.rs::write_skew_by_scan_mvcc"
+    - "crates/storage/tests/serializable.rs::write_skew_by_scan_paged"
+    - "crates/storage/tests/serializable.rs::write_skew_by_point_reads_database"
+    - "crates/storage/tests/serializable.rs::write_skew_by_point_reads_mvcc"
+    - "crates/storage/tests/serializable.rs::write_skew_by_point_reads_paged"
+    - "crates/storage/tests/serializable.rs::phantom_variants_database"
+    - "crates/storage/tests/serializable.rs::phantom_variants_mvcc"
+    - "crates/storage/tests/serializable.rs::phantom_variants_paged"
+    - "crates/storage/tests/serializable.rs::simultaneous_writers_exactly_one_wins_database"
+    - "crates/storage/tests/serializable.rs::simultaneous_writers_exactly_one_wins_mvcc"
+    - "crates/storage/tests/serializable.rs::simultaneous_writers_exactly_one_wins_paged"
+    - "crates/storage/tests/serializable.rs::write_skew_under_concurrency_database"
+    - "crates/storage/tests/serializable.rs::write_skew_under_concurrency_mvcc"
+    - "crates/storage/tests/serializable.rs::write_skew_under_concurrency_paged"
+    - "crates/storage/tests/serializable.rs::snapshots_are_never_torn_paged"
+    - "crates/storage/tests/paged_txn.rs::commits_survive_reopen_and_epoch_continues_across_restart_and_checkpoint"
+    - "crates/storage/tests/paged_txn.rs::a_checkpoint_between_begin_and_commit_neither_conflicts_nor_loses_data"
+    - "crates/storage/tests/paged_txn.rs::refused_rolled_back_and_empty_transactions_leave_nothing_on_disk"
+    - "crates/storage/tests/paged_txn.rs::process_kill_never_exposes_a_state_no_serial_history_could_produce"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "No explicit write-skew test"
-    - "Validation and locking are not integrated with the paged engine"
+    - "evidence/2026-12-18-gates-e3-b4-d4.json"
+    - "docs/adr/0003-serializable-by-commit-validation.md"
+  gaps: []
+
 - id: E4
   title: "Epoch/version garbage collection"
   acceptance: "protect long readers"

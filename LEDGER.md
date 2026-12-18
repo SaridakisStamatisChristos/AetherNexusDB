@@ -5,10 +5,10 @@ Generated from `LEDGER.yaml` by `cargo run -p nexus-ledger`. Do not edit by hand
 | State | Gates |
 |---|---|
 | NOT_STARTED | 66 |
-| IN_PROGRESS | 9 |
+| IN_PROGRESS | 6 |
 | IMPLEMENTED | 19 |
 | BLOCKED | 0 |
-| VERIFIED | 6 |
+| VERIFIED | 9 |
 | **Total** | 100 |
 
 VERIFIED needs tests and evidence with no open gaps. IMPLEMENTED means code and tests exist but qualification is pending.
@@ -18,10 +18,10 @@ VERIFIED needs tests and evidence with no open gaps. IMPLEMENTED means code and 
 | Campaign | NOT_STARTED | IN_PROGRESS | IMPLEMENTED | BLOCKED | VERIFIED |
 |---|---|---|---|---|---|
 | A | 0 | 1 | 2 | 0 | 2 |
-| B | 0 | 2 | 2 | 0 | 1 |
+| B | 0 | 1 | 2 | 0 | 2 |
 | C | 0 | 0 | 5 | 0 | 0 |
-| D | 0 | 4 | 1 | 0 | 0 |
-| E | 1 | 1 | 2 | 0 | 1 |
+| D | 0 | 3 | 1 | 0 | 1 |
+| E | 1 | 0 | 2 | 0 | 2 |
 | F | 0 | 1 | 2 | 0 | 2 |
 | G | 0 | 0 | 5 | 0 | 0 |
 | H | 5 | 0 | 0 | 0 | 0 |
@@ -50,7 +50,7 @@ VERIFIED needs tests and evidence with no open gaps. IMPLEMENTED means code and 
 | B1 | IMPLEMENTED | Page allocator and free list | 1 | Allocator is in memory only and not used by the paged engine (it keeps its own free set) |
 | B2 | IMPLEMENTED | Pinned page guards | 1 | Guards copy page bytes on read; no borrowed access; Pinning at full capacity fails instead of waiting |
 | B3 | VERIFIED | Dirty tracking and eviction | 3 | - |
-| B4 | IN_PROGRESS | Bounded cache and replacement policy | 1 | Hit and miss counters exist but no hit-rate or memory measurement is recorded; Victim selection scans every frame (O(capacity)) |
+| B4 | VERIFIED | Bounded cache and replacement policy | 8 | - |
 | B5 | IN_PROGRESS | Concurrent buffer stress | 1 | Stress uses one page; no concurrent eviction across many pages; No assertion that pins are not leaked; Single global mutex |
 | C1 | IMPLEMENTED | Packed B+ tree | 2 | On-disk packed tree is bulk-built and immutable; splits and merges exist only in the in-memory tree |
 | C2 | IMPLEMENTED | Hash and radix indexes | 1 | Hash and radix are compared with each other, not with an independent oracle; In memory only |
@@ -58,13 +58,13 @@ VERIFIED needs tests and evidence with no open gaps. IMPLEMENTED means code and 
 | C4 | IMPLEMENTED | Index cursor and range semantics | 2 | Only half-open [lo, hi) ranges; no inclusive or unbounded variants |
 | C5 | IMPLEMENTED | Transactional index hooks and integrity checker | 2 | Index hooks are not wired into the paged engine |
 | D1 | IN_PROGRESS | Transaction state machine and undo staging | 1 | No explicit state machine or undo staging; misuse is prevented only by commit/rollback consuming the value; No invalid-transition tests |
-| D2 | IMPLEMENTED | Atomic multi-record write sets | 3 | Transactional API (transaction::Database) is in memory; the durable path takes pre-built batches |
+| D2 | IMPLEMENTED | Atomic multi-record write sets | 5 | Durable transactions (paged_txn) are new and cited only here for abort and kill atomicity; commit and abort are not yet checked against the SQL layer or secondary indexes |
 | D3 | IN_PROGRESS | Catalog and constraints | 2 | Catalog and constraints live in the SQL crate in memory; not durable and not part of storage transactions |
-| D4 | IN_PROGRESS | Conservative serializable locking | 1 | Uses global commit-epoch validation instead of locking; this deviation needs an ADR; No lock order, deadlock or cancellation tests (no locks exist) |
+| D4 | VERIFIED | Conservative serializable locking | 16 | - |
 | D5 | IN_PROGRESS | Transaction API and history checker | 1 | No history checker that validates schedules against a serial order |
 | E1 | IMPLEMENTED | Version chains and timestamps | 3 | Version chains are held in memory, not on pages |
 | E2 | IMPLEMENTED | Write conflict detection | 2 | Conflicts are global (any concurrent commit aborts), not per key; No dedicated lost-update test |
-| E3 | IN_PROGRESS | Serializable validation or locking integration | 1 | No explicit write-skew test; Validation and locking are not integrated with the paged engine |
+| E3 | VERIFIED | Serializable validation or locking integration | 22 | - |
 | E4 | VERIFIED | Epoch/version garbage collection | 3 | - |
 | E5 | NOT_STARTED | Concurrent histories and model checking | 0 | Only a retry stress test exists; no concurrent-history generator, reference semantics or model checker |
 | F1 | IMPLEMENTED | Framed WAL codec and LSNs | 3 | A complete final frame with a bad checksum is reported rather than truncated; behaviour under real torn sector writes is unqualified |

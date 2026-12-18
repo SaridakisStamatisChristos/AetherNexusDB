@@ -1,0 +1,268 @@
+{
+ "gates": [
+  "E3",
+  "B4",
+  "D4"
+ ],
+ "qualifying_commit": "7386e9afafd8c2366ed13d04e6f68530ef9d0232",
+ "command": "cargo +1.89.0 test --locked --workspace",
+ "ci_run": "https://github.com/SaridakisStamatisChristos/AetherNexusDB/actions/runs/50314748002",
+ "platforms": {
+  "ubuntu-latest": {
+   "status": "executed",
+   "exit": 0,
+   "tests_ok": 124,
+   "tests_failed": 0,
+   "tests_ignored": 1
+  },
+  "macos-latest": {
+   "status": "executed",
+   "exit": 0,
+   "tests_ok": 124,
+   "tests_failed": 0,
+   "tests_ignored": 1
+  },
+  "windows-latest": {
+   "status": "executed",
+   "exit": 0,
+   "tests_ok": 124,
+   "tests_failed": 0,
+   "tests_ignored": 1
+  }
+ },
+ "toolchain": "rustc 1.89.0 (CI pin)",
+ "cited_tests_confirmed_ok_on_all_platforms": 42,
+ "ignored_test": "buffer_measure.rs::eviction_cost_does_not_grow_with_capacity (timing; not run in CI; command below)",
+ "B4": {
+  "policy": "exact LRU over unpinned frames; victim chosen from an ordered index (O(log n)); previously a scan of every frame",
+  "differential": "150 seeds x 400 steps against a naive linear-scan reference LRU; hits, misses, evictions, resident set, pinned pages, resident bytes and page contents compared after every step",
+  "exact_results": {
+   "working_set_that_fits": "misses = capacity, hits = capacity x (rounds-1), zero evictions (capacities 1, 2, 8, 64)",
+   "cyclic_scan_one_page_over_capacity": "hit rate exactly 0 (known LRU weakness, pinned by a test)",
+   "stack_property": "hits never decrease as capacity grows on a 20,000-access skewed trace over 256 pages; capacity 1 hits equal immediate repeats; capacity 256 misses equal distinct pages"
+  },
+  "memory": {
+   "bound": "resident payload bytes <= capacity x MAX_PAYLOAD (4072) at every step, equal at steady state",
+   "accounting": "sum of resident page payload lengths; excludes map overhead and allocator slack; not process RSS"
+  },
+  "page_backed_store_hit_rate": {
+   "workload": "600 records (one per page), 5,000 reads, skew = minimum of three uniform draws, seed 0x5EED, cold pool at open",
+   "rows": [
+    {
+     "pool_pages": 8,
+     "hits": 115,
+     "misses": 4885,
+     "hit_rate": 0.023
+    },
+    {
+     "pool_pages": 16,
+     "hits": 215,
+     "misses": 4785,
+     "hit_rate": 0.043
+    },
+    {
+     "pool_pages": 32,
+     "hits": 440,
+     "misses": 4560,
+     "hit_rate": 0.088
+    },
+    {
+     "pool_pages": 64,
+     "hits": 917,
+     "misses": 4083,
+     "hit_rate": 0.1834
+    },
+    {
+     "pool_pages": 128,
+     "hits": 1810,
+     "misses": 3190,
+     "hit_rate": 0.362
+    },
+    {
+     "pool_pages": 256,
+     "hits": 3305,
+     "misses": 1695,
+     "hit_rate": 0.661
+    },
+    {
+     "pool_pages": 600,
+     "hits": 4506,
+     "misses": 494,
+     "hit_rate": 0.9012,
+     "resident_pages": 494
+    }
+   ]
+  },
+  "eviction_cost_ns_per_miss_and_evict": {
+   "host": "Linux, 2 cores, rustc 1.97.0, release build, 100,000 evicting accesses per row, one run",
+   "command": "cargo test --release -p nexus-storage --test buffer_measure -- --ignored --nocapture",
+   "new": {
+    "1024": 309.2,
+    "16384": 388.7,
+    "65536": 529.7
+   },
+   "previous_scan_every_frame": {
+    "1024": 2650.1,
+    "16384": 56560.6,
+    "65536": 309294.2
+   },
+   "reading": "previous cost grew about 117x from 1k to 64k pages; new cost grew about 1.7x"
+  },
+  "mutation_checks": {
+   "victim is most recently used": "caught",
+   "re-pin leaves a stale evictable entry": "caught",
+   "unpin never becomes evictable": "caught",
+   "hit not counted": "caught",
+   "evictions not counted": "caught",
+   "resident bytes miscounted": "caught",
+   "pinned pages miscounted": "caught",
+   "dirty page not flushed on eviction": "caught",
+   "write-ahead barrier call removed from the rewritten pool (B3 re-check)": "caught"
+  }
+ },
+ "E3_D4": {
+  "mechanism": "commit-time validation against the commit epoch (WAL sequence for the page-backed engine); see docs/adr/0003-serializable-by-commit-validation.md",
+  "anomaly_is_real": "serializable.rs::snapshot_isolation_accepts_the_write_skew_schedule runs the same schedule on a first-committer-wins snapshot-isolation model and both writers commit, leaving nobody on call",
+  "engines_tested": [
+   "transaction::Database",
+   "mvcc::Mvcc",
+   "paged_txn::PagedDatabase"
+  ],
+  "deterministic_overlap": "4 writers read the same snapshot, a barrier releases them together: exactly 1 commits, in each of 12 rounds, on each engine",
+  "concurrency_observed_once": {
+   "note": "non-deterministic, local, illustrative only; not a throughput claim",
+   "Database": {
+    "commits": 1131,
+    "conflicts": 69
+   },
+   "Mvcc": {
+    "commits": 1194,
+    "conflicts": 6
+   },
+   "PagedDatabase": {
+    "commits": 122,
+    "conflicts": 60
+   }
+  },
+  "durability": "process_kill test: two writer threads hard-killed after 1, 7, 40, 150 and 3 acknowledged commits on one directory; after every kill the invariant holds, the durable epoch is at least the highest acknowledged one, and a counter updated in the same batch equals the epoch advance (no partial batch)",
+  "mutation_checks": [
+   {
+    "mutation": "Database: commit validation removed",
+    "result": "caught",
+    "failing_tests": [
+     "cross_ordered_access_cannot_deadlock_database",
+     "disjoint_writers_are_refused_by_design_database",
+     "open_transactions_do_not_block_others_database",
+     "phantom_variants_database",
+     "simultaneous_writers_exactly_one_wins_database",
+     "write_skew_by_point_reads_database",
+     "write_skew_by_scan_database"
+    ]
+   },
+   {
+    "mutation": "Mvcc: commit validation removed",
+    "result": "caught",
+    "failing_tests": [
+     "cross_ordered_access_cannot_deadlock_mvcc",
+     "disjoint_writers_are_refused_by_design_mvcc",
+     "open_transactions_do_not_block_others_mvcc",
+     "phantom_variants_mvcc",
+     "simultaneous_writers_exactly_one_wins_mvcc",
+     "write_skew_by_point_reads_mvcc",
+     "write_skew_by_scan_mvcc"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: commit validation removed",
+    "result": "caught",
+    "failing_tests": [
+     "commits_survive_reopen_and_epoch_continues_across_restart_and_checkpoint",
+     "cross_ordered_access_cannot_deadlock_paged",
+     "disjoint_writers_are_refused_by_design_paged",
+     "open_transactions_do_not_block_others_paged",
+     "phantom_variants_paged",
+     "process_kill_never_exposes_a_state_no_serial_history_could_produce",
+     "refused_rolled_back_and_empty_transactions_leave_nothing_on_disk",
+     "simultaneous_writers_exactly_one_wins_paged",
+     "write_skew_by_point_reads_paged",
+     "write_skew_by_scan_paged"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: index not updated after commit",
+    "result": "caught",
+    "failing_tests": [
+     "commits_survive_reopen_and_epoch_continues_across_restart_and_checkpoint",
+     "oversized_records_are_refused_when_written_not_when_committed"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: stale index entry kept when a row changes",
+    "result": "caught",
+    "failing_tests": [
+     "commits_survive_reopen_and_epoch_continues_across_restart_and_checkpoint"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: batch applied as separate commits (not atomic)",
+    "result": "caught",
+    "failing_tests": [
+     "process_kill_never_exposes_a_state_no_serial_history_could_produce"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: size check removed at write time",
+    "result": "caught",
+    "failing_tests": [
+     "oversized_records_are_refused_when_written_not_when_committed"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: begin reads epoch and rows outside the state lock",
+    "result": "caught",
+    "failing_tests": [
+     "snapshots_are_never_torn_paged"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: state lock leaked by begin (held across calls)",
+    "result": "caught",
+    "failing_tests": [
+     "open_transactions_do_not_block_others_paged"
+    ]
+   },
+   {
+    "mutation": "PagedDatabase: created-then-deleted rows sent to the store",
+    "result": "survived",
+    "failing_tests": []
+   }
+  ],
+  "mutation_notes": {
+   "survivor": "'created-then-deleted rows sent to the store' is an equivalent mutant: PagedStore ignores a delete of an absent id and writes nothing for a batch with no effective entries",
+   "torn_snapshot_detection": "the dedicated test snapshots_are_never_torn_paged caught the unlocked-begin mutant in 10 of 10 runs; the earlier concurrency test alone caught it in 1 of 10, which is why the dedicated test exists",
+   "leaked_lock": "the leaked-lock mutant is caught by the watchdog in open_transactions_do_not_block_others_paged (fails after 60 s instead of hanging)",
+   "wal_sequence_restart": "separately, restarting the WAL sequence at 0 after a checkpoint fails a_checkpoint_between_begin_and_commit_neither_conflicts_nor_loses_data and four paged.rs tests"
+  }
+ },
+ "test_flake_found_and_fixed": {
+  "file": "crates/storage/tests/paged.rs",
+  "symptom": "reopen failed with WouldBlock",
+  "cause": "a forked child holds a duplicate of the owner.oslock descriptor until it execs, so a reopen racing a spawn in another test thread fails closed",
+  "before": "1 failure in 25 runs",
+  "after": "0 failures in 40 runs (tests that spawn children now run serially with tests that reopen stores; same guard in paged_txn.rs)",
+  "untouched": "crash_boundaries.rs and crash_generation.rs: 0 failures in 30 runs, not modified"
+ },
+ "also_confirms": "all 65 tests cited by the nine VERIFIED gates (A1, A2, B3, B4, D4, E3, E4, F3, F4) passed on all three OSes at this commit. That includes the macOS run that the earlier flip commit 31dbee9 never got: its macOS job (run 50292036240) was cancelled by GitHub after waiting 15 minutes for a runner and did not execute.",
+ "not_claimed": [
+  "write throughput or abort rate under contention (any two overlapping writers conflict by design; only a single observed run is recorded above)",
+  "that D4 is literal locking: no lock manager exists, validation was chosen instead (ADR 0003); revert D4 if a lock manager is wanted",
+  "bounded snapshot memory: begin copies every row (O(rows))",
+  "process memory (RSS) of the buffer pool",
+  "scan resistance: LRU hits 0% on a cyclic scan one page larger than the cache",
+  "concurrent pool access beyond one global mutex (B5)",
+  "secondary-index or catalog participation in commits beyond the in-memory key index (D3)",
+  "power-loss durability (F5, T4)",
+  "independent review"
+ ],
+ "D4_scope_note": "D4 is VERIFIED against its acceptance text ('test deadlocks and predicate conflicts') through the validation mechanism recorded in ADR 0003, not through a lock manager."
+}
