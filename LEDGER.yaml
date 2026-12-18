@@ -6,7 +6,7 @@
 - id: A1
   title: "Workspace, typed IDs and error contracts"
   acceptance: "compile and round-trip types"
-  state: IMPLEMENTED
+  state: VERIFIED
   tests:
     - "crates/storage/src/lib.rs::roundtrip"
     - "crates/storage/src/lib.rs::bounds"
@@ -15,12 +15,12 @@
     - "crates/storage/tests/error_contract.rs::io_carries_the_operating_system_error_unchanged"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
+    - "evidence/2026-12-18-verify-a1-a2-b3-e4-f3-f4.json"
+  gaps: []
 - id: A2
   title: "Versioned page codec"
   acceptance: "reject malformed and truncated pages"
-  state: IMPLEMENTED
+  state: VERIFIED
   tests:
     - "crates/storage/src/lib.rs::roundtrip"
     - "crates/storage/tests/heap.rs::corruption_rejected"
@@ -31,8 +31,8 @@
     - "crates/storage/tests/page_codec.rs::unknown_format_versions_are_rejected"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
+    - "evidence/2026-12-18-verify-a1-a2-b3-e4-f3-f4.json"
+  gaps: []
 - id: A3
   title: "File I/O abstraction"
   acceptance: "test short reads/writes and bounds"
@@ -90,15 +90,15 @@
 - id: B3
   title: "Dirty tracking and eviction"
   acceptance: "enforce flush ordering interface"
-  state: IMPLEMENTED
+  state: VERIFIED
   tests:
     - "crates/storage/tests/buffer.rs::pin_eviction_and_flush"
     - "crates/storage/src/paged.rs::wal_before_data_is_enforced"
     - "crates/storage/tests/paged.rs::differential_with_tiny_pool_reopens_and_checkpoints"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
+    - "evidence/2026-12-18-verify-a1-a2-b3-e4-f3-f4.json"
+  gaps: []
 - id: B4
   title: "Bounded cache and replacement policy"
   acceptance: "measure hit rate and memory"
@@ -269,15 +269,15 @@
 - id: E4
   title: "Epoch/version garbage collection"
   acceptance: "protect long readers"
-  state: IMPLEMENTED
+  state: VERIFIED
   tests:
     - "crates/storage/tests/mvcc.rs::visibility_gc"
     - "crates/storage/tests/recovered.rs::version_gc_and_index_visibility"
     - "crates/storage/tests/recovered.rs::retained_floor_survives_reopen"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
+    - "evidence/2026-12-18-verify-a1-a2-b3-e4-f3-f4.json"
+  gaps: []
 - id: E5
   title: "Concurrent histories and model checking"
   acceptance: "compare against reference semantics"
@@ -313,19 +313,19 @@
 - id: F3
   title: "Redo/undo or committed-only replay"
   acceptance: "verify idempotence"
-  state: IMPLEMENTED
+  state: VERIFIED
   tests:
     - "crates/storage/tests/paged.rs::torn_page_after_checkpoint_is_repaired_by_redo"
     - "crates/storage/tests/paged.rs::process_kill_after_acknowledged_commits"
     - "crates/storage/tests/crash_generation.rs::abrupt_exit_releases_lock_and_recovers"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
+    - "evidence/2026-12-18-verify-a1-a2-b3-e4-f3-f4.json"
+  gaps: []
 - id: F4
   title: "Checkpoint and manifest publication"
   acceptance: "test log truncation safety"
-  state: IMPLEMENTED
+  state: VERIFIED
   tests:
     - "crates/storage/tests/paged.rs::process_kill_at_every_checkpoint_stage"
     - "crates/storage/tests/crash_boundaries.rs::publication_boundaries"
@@ -333,8 +333,8 @@
     - "crates/storage/src/platform.rs::sync_dir_and_replace_work_on_this_platform"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps:
-    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
+    - "evidence/2026-12-18-verify-a1-a2-b3-e4-f3-f4.json"
+  gaps: []
 - id: F5
   title: "Crash injection across all persistence boundaries"
   acceptance: "compare recovered committed state"

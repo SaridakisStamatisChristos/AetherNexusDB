@@ -1,0 +1,23 @@
+{
+  "gates": ["A1", "A2", "B3", "E4", "F3", "F4"],
+  "qualifying_commit": "d5cf21660e98e1320ba676d156821bc2dbac7a99",
+  "command": "cargo +1.89.0 test --locked --workspace",
+  "ci_run": "https://github.com/SaridakisStamatisChristos/AetherNexusDB/actions/runs/50291708427",
+  "platforms": {
+    "ubuntu-latest": {"status": "executed", "exit": 0, "tests_reported": 75, "tests_not_ok": 0},
+    "macos-latest": {"status": "executed", "exit": 0, "tests_reported": 75, "tests_not_ok": 0},
+    "windows-latest": {"status": "executed", "exit": 0, "tests_reported": 75, "tests_not_ok": 0}
+  },
+  "toolchain": "rustc 1.89.0 (CI pin)",
+  "cited_tests_confirmed_ok_on_all_platforms": 23,
+  "mutation_checks": {
+    "A1": {"oversize page reported as Corrupt": "caught", "record bounds checked after WAL write": "caught"},
+    "A2": {"padding not checked": "caught", "any NX0x magic accepted": "caught"},
+    "B3": {"pool flushes without WAL barrier": "caught"},
+    "E4": {"GC ignores active readers": "caught"},
+    "F3": {"redo skipped at open": "caught"},
+    "F4": {"old WAL removed before manifest publish": "caught"}
+  },
+  "mutation_host": "Linux, rustc 1.97.0, local workspace",
+  "not_claimed": ["power-loss durability (F5, T4)", "performance", "independent review"]
+}
