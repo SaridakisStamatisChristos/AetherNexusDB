@@ -1,0 +1,5 @@
+{"command":"cargo test --locked --workspace","base_commit":"0345a022727d6ad3025b9f0366b1eb02d4e8608f","os":"Linux 6.18.44-fc-v2836","toolchain":"rustc 1.97.0 (2d8144b78 2026-07-07)","status":"executed","exit":0,"tests_total":64,"tests_failed":0,
+ "differential":{"oracle":"SQLite via rusqlite 0.44.0 (bundled, dev-dependency only)","seeds":"1..=40","comparisons":12000,"disagreements":0},
+ "fuzz":{"kind":"deterministic token and byte soup","inputs":40000,"panics":0},
+ "mutation_checks":{"and_unknown_as_false":"caught","in_null_as_false":"caught","integer_division_floor":"caught","like_underscore":"caught","count_includes_nulls":"caught","left_join_unpadded":"caught","distinct_disabled":"caught","nulls_first_ignored":"caught","set_sees_new_row":"caught after test strengthened","offset_ignored":"caught"},
+ "not_run":["windows","macos","rust-1.89.0 (CI pin; dependency MSRVs all <= 1.89 per cargo metadata)","coverage-guided fuzzing"]}

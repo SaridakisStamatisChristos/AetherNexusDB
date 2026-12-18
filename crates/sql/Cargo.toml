@@ -1,0 +1,13 @@
+[package]
+name = "nexus-sql"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "Apache-2.0"
+description = "AetherNexusDB SQL front end and reference executor"
+
+[dependencies]
+
+[dev-dependencies]
+# Differential oracle only; never linked into the library.
+rusqlite = { version = "=0.44.0", features = ["bundled"] }
