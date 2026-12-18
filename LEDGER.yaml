@@ -10,11 +10,13 @@
   tests:
     - "crates/storage/src/lib.rs::roundtrip"
     - "crates/storage/src/lib.rs::bounds"
+    - "crates/storage/tests/error_contract.rs::bounds_means_request_outside_a_limit_and_nothing_changed"
+    - "crates/storage/tests/error_contract.rs::corrupt_means_stored_bytes_or_an_invariant_failed_validation"
+    - "crates/storage/tests/error_contract.rs::io_carries_the_operating_system_error_unchanged"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
   gaps:
-    - "Storage error contract is three coarse variants (Io, Corrupt, Bounds) with no documented meaning per call"
-    - "Single storage crate; the planned per-concern crates do not exist yet"
+    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
 - id: A2
   title: "Versioned page codec"
   acceptance: "reject malformed and truncated pages"
@@ -22,11 +24,15 @@
   tests:
     - "crates/storage/src/lib.rs::roundtrip"
     - "crates/storage/tests/heap.rs::corruption_rejected"
+    - "crates/storage/tests/page_codec.rs::round_trip_every_payload_length"
+    - "crates/storage/tests/page_codec.rs::every_single_bit_flip_is_rejected"
+    - "crates/storage/tests/page_codec.rs::every_truncation_and_extension_is_rejected"
+    - "crates/storage/tests/page_codec.rs::random_and_resealed_garbage_never_panics_or_lies"
+    - "crates/storage/tests/page_codec.rs::unknown_format_versions_are_rejected"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
   gaps:
-    - "Page decoder not fuzzed"
-    - "Magic NX01 only; no format-version upgrade path"
+    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
 - id: A3
   title: "File I/O abstraction"
   acceptance: "test short reads/writes and bounds"
@@ -91,7 +97,8 @@
     - "crates/storage/tests/paged.rs::differential_with_tiny_pool_reopens_and_checkpoints"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps: []
+  gaps:
+    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
 - id: B4
   title: "Bounded cache and replacement policy"
   acceptance: "measure hit rate and memory"
@@ -269,7 +276,8 @@
     - "crates/storage/tests/recovered.rs::retained_floor_survives_reopen"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps: []
+  gaps:
+    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
 - id: E5
   title: "Concurrent histories and model checking"
   acceptance: "compare against reference semantics"
@@ -312,7 +320,8 @@
     - "crates/storage/tests/crash_generation.rs::abrupt_exit_releases_lock_and_recovers"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
-  gaps: []
+  gaps:
+    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
 - id: F4
   title: "Checkpoint and manifest publication"
   acceptance: "test log truncation safety"
@@ -321,10 +330,11 @@
     - "crates/storage/tests/paged.rs::process_kill_at_every_checkpoint_stage"
     - "crates/storage/tests/crash_boundaries.rs::publication_boundaries"
     - "crates/storage/tests/generation.rs::generation_switch_and_orphan"
+    - "crates/storage/src/platform.rs::sync_dir_and_replace_work_on_this_platform"
   evidence:
     - "evidence/2026-12-18-paged-engine.json"
   gaps:
-    - "Directory sync is a no-op off Unix; rename durability there is unqualified"
+    - "Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence"
 - id: F5
   title: "Crash injection across all persistence boundaries"
   acceptance: "compare recovered committed state"

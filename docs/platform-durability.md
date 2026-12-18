@@ -1,2 +1,6 @@
 # Platform publication protocol
 WAL and packed index files are constructed under temporary names, synchronized, closed, and renamed to their generation names before the commit marker is published. Windows uses MoveFileExW WRITE_THROUGH for all three renames; Unix uses rename and directory fsync. Interrupted temporary files are disposable under the exclusive lock. Windows recycling remains disabled: write-through rename alone is not independent proof of filesystem/device power-loss ordering. Qualification requires a controlled power-loss environment. Existing process-crash tests exercise generation selection and retry.
+
+
+## Shared primitives (2026-12-18)
+`crates/storage/src/platform.rs` provides `sync_dir` and `replace_durably` for every module. Windows directory sync is no longer a no-op: it flushes a directory handle opened with FILE_FLAG_BACKUP_SEMANTICS, and the paged manifest is replaced with MoveFileExW REPLACE_EXISTING | WRITE_THROUGH. Platforms other than Unix and Windows return `Unsupported`. `platform::tests::sync_dir_and_replace_work_on_this_platform` runs in CI on Linux, macOS and Windows. These calls are necessary, not sufficient: power-loss behaviour still needs the controlled qualification described above (F5, T4).

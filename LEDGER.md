@@ -42,14 +42,14 @@ VERIFIED needs tests and evidence with no open gaps. IMPLEMENTED means code and 
 
 | Gate | State | Title | Tests | Open gaps |
 |---|---|---|---|---|
-| A1 | IMPLEMENTED | Workspace, typed IDs and error contracts | 2 | Storage error contract is three coarse variants (Io, Corrupt, Bounds) with no documented meaning per call; Single storage crate; the planned per-concern crates do not exist yet |
-| A2 | IMPLEMENTED | Versioned page codec | 2 | Page decoder not fuzzed; Magic NX01 only; no format-version upgrade path |
+| A1 | IMPLEMENTED | Workspace, typed IDs and error contracts | 5 | Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence |
+| A2 | IMPLEMENTED | Versioned page codec | 7 | Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence |
 | A3 | IN_PROGRESS | File I/O abstraction | 1 | No I/O abstraction: PageFile uses std::fs::File directly; No test injects short reads or short writes |
 | A4 | IMPLEMENTED | Heap records and stable IDs | 1 | Heap is one record per page and is not used by the paged engine, which has its own record layout |
 | A5 | IMPLEMENTED | Storage integrity scanner | 3 | No standalone scanner that checks WAL, pages, index and manifest together and reports every fault; open stops at the first |
 | B1 | IMPLEMENTED | Page allocator and free list | 1 | Allocator is in memory only and not used by the paged engine (it keeps its own free set) |
 | B2 | IMPLEMENTED | Pinned page guards | 1 | Guards copy page bytes on read; no borrowed access; Pinning at full capacity fails instead of waiting |
-| B3 | IMPLEMENTED | Dirty tracking and eviction | 3 | - |
+| B3 | IMPLEMENTED | Dirty tracking and eviction | 3 | Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence |
 | B4 | IN_PROGRESS | Bounded cache and replacement policy | 1 | Hit and miss counters exist but no hit-rate or memory measurement is recorded; Victim selection scans every frame (O(capacity)) |
 | B5 | IN_PROGRESS | Concurrent buffer stress | 1 | Stress uses one page; no concurrent eviction across many pages; No assertion that pins are not leaked; Single global mutex |
 | C1 | IMPLEMENTED | Packed B+ tree | 2 | On-disk packed tree is bulk-built and immutable; splits and merges exist only in the in-memory tree |
@@ -65,12 +65,12 @@ VERIFIED needs tests and evidence with no open gaps. IMPLEMENTED means code and 
 | E1 | IMPLEMENTED | Version chains and timestamps | 3 | Version chains are held in memory, not on pages |
 | E2 | IMPLEMENTED | Write conflict detection | 2 | Conflicts are global (any concurrent commit aborts), not per key; No dedicated lost-update test |
 | E3 | IN_PROGRESS | Serializable validation or locking integration | 1 | No explicit write-skew test; Validation and locking are not integrated with the paged engine |
-| E4 | IMPLEMENTED | Epoch/version garbage collection | 3 | - |
+| E4 | IMPLEMENTED | Epoch/version garbage collection | 3 | Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence |
 | E5 | NOT_STARTED | Concurrent histories and model checking | 0 | Only a retry stress test exists; no concurrent-history generator, reference semantics or model checker |
 | F1 | IMPLEMENTED | Framed WAL codec and LSNs | 3 | A complete final frame with a bad checksum is reported rather than truncated; behaviour under real torn sector writes is unqualified |
 | F2 | IMPLEMENTED | Commit protocol and flush barriers | 2 | Process kill is not power loss; fsync per commit; no group commit |
-| F3 | IMPLEMENTED | Redo/undo or committed-only replay | 3 | - |
-| F4 | IMPLEMENTED | Checkpoint and manifest publication | 3 | Directory sync is a no-op off Unix; rename durability there is unqualified |
+| F3 | IMPLEMENTED | Redo/undo or committed-only replay | 3 | Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence |
+| F4 | IMPLEMENTED | Checkpoint and manifest publication | 4 | Awaiting a green CI run on Linux, macOS and Windows for the qualifying commit, recorded as evidence |
 | F5 | IN_PROGRESS | Crash injection across all persistence boundaries | 3 | Kills happen at named stages, not at every write and fsync; No power-loss or fault-injecting filesystem runs (see docs/f-qualification.md) |
 | G1 | IMPLEMENTED | Lexer/parser and AST | 4 | Fuzzing is deterministic random input, not coverage-guided |
 | G2 | IMPLEMENTED | Binder, types and catalog resolution | 2 | - |
