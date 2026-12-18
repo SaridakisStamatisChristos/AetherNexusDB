@@ -4,9 +4,11 @@ const HEADER:usize=20;
 pub const MAX_BATCH:usize=16*1024*1024;
 pub struct Wal{file:File,next:u64,failed:bool}
 impl Wal{
- pub fn open(mut file:File,mut replay:impl FnMut(u64,&[u8])->Result<()>)->Result<Self>{
+ pub fn open(file:File,replay:impl FnMut(u64,&[u8])->Result<()>)->Result<Self>{Self::open_at(file,0,replay)}
+ /// Open a log whose first frame carries sequence `base + 1` (used after checkpoint rotation).
+ pub fn open_at(mut file:File,base:u64,mut replay:impl FnMut(u64,&[u8])->Result<()>)->Result<Self>{
   file.seek(SeekFrom::Start(0))?;
-  let len=file.metadata()?.len();let mut pos=0u64;let mut next=1u64;
+  let len=file.metadata()?.len();let mut pos=0u64;let mut next=base.checked_add(1).ok_or(Error::Bounds)?;
   while pos<len{
    if len-pos<HEADER as u64{break;}
    let mut h=[0u8;HEADER];file.read_exact(&mut h)?;

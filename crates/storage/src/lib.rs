@@ -1,3 +1,4 @@
+pub mod paged;
 pub mod recovered;
 pub mod generation;
 pub mod wal;

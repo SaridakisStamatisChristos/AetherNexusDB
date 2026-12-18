@@ -1,4 +1,5 @@
 # Campaign status
 A–E IN_PROGRESS: integration gaps remain.
 F IMPLEMENTED_PENDING_QUALIFICATION: WAL, recovery, checkpoint publication, historical MVCC, retention, packed checkpoint index, OS locks and process-crash boundary tests. Unix recycling implemented. Windows recycling intentionally unavailable pending physical durability evidence. Physical power-loss tests not executed. Latest integrated CI pending. Do not mark VERIFIED until evidence exists.
+Integration (feature/paged-engine): page-backed durable store joins WAL, page codec and buffer pool with WAL-before-data, full-payload redo, manifest checkpoint and WAL rotation. 10 tests incl. process kill after acknowledged commits and at every checkpoint stage, torn-page repair, uncovered-damage detection, randomized differential with a 3-page pool. Mutation check: disabling redo, checkpoint flush, WAL-before-data ordering or damage detection each fails the suite. Linux/1.97 only; id map still in memory; MVCC not yet on pages. See docs/paged.md.
 G–T NOT_STARTED.
