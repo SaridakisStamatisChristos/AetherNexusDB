@@ -73,6 +73,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "nexus-ledger"
+version = "0.1.0"
+
+[[package]]
 name = "nexus-sql"
 version = "0.1.0"
 dependencies = [

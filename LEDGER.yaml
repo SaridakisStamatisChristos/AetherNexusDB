@@ -1,0 +1,850 @@
+# AetherNexusDB gate ledger: the single source of truth for the 100 gates.
+# States: NOT_STARTED, IN_PROGRESS, IMPLEMENTED (code and tests exist, qualification pending),
+# BLOCKED, VERIFIED (tests and evidence, no open gaps). Checked by `cargo test -p nexus-ledger`;
+# regenerate LEDGER.md with `cargo run -p nexus-ledger`.
+
+- id: A1
+  title: "Workspace, typed IDs and error contracts"
+  acceptance: "compile and round-trip types"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/src/lib.rs::roundtrip"
+    - "crates/storage/src/lib.rs::bounds"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Storage error contract is three coarse variants (Io, Corrupt, Bounds) with no documented meaning per call"
+    - "Single storage crate; the planned per-concern crates do not exist yet"
+- id: A2
+  title: "Versioned page codec"
+  acceptance: "reject malformed and truncated pages"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/src/lib.rs::roundtrip"
+    - "crates/storage/tests/heap.rs::corruption_rejected"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Page decoder not fuzzed"
+    - "Magic NX01 only; no format-version upgrade path"
+- id: A3
+  title: "File I/O abstraction"
+  acceptance: "test short reads/writes and bounds"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/src/lib.rs::bounds"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "No I/O abstraction: PageFile uses std::fs::File directly"
+    - "No test injects short reads or short writes"
+- id: A4
+  title: "Heap records and stable IDs"
+  acceptance: "verify insert/update/delete against reference map"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/heap.rs::differential_reopen"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Heap is one record per page and is not used by the paged engine, which has its own record layout"
+- id: A5
+  title: "Storage integrity scanner"
+  acceptance: "detect corruption and verify reopen"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/heap.rs::corruption_rejected"
+    - "crates/storage/tests/paged.rs::damage_not_covered_by_wal_is_reported"
+    - "crates/storage/tests/paged.rs::corrupt_manifest_is_reported"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "No standalone scanner that checks WAL, pages, index and manifest together and reports every fault; open stops at the first"
+- id: B1
+  title: "Page allocator and free list"
+  acceptance: "prove no live-page reuse in tests"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/buffer.rs::generation_reuse"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Allocator is in memory only and not used by the paged engine (it keeps its own free set)"
+- id: B2
+  title: "Pinned page guards"
+  acceptance: "verify lifetime and eviction safety"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/buffer.rs::pin_eviction_and_flush"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Guards copy page bytes on read; no borrowed access"
+    - "Pinning at full capacity fails instead of waiting"
+- id: B3
+  title: "Dirty tracking and eviction"
+  acceptance: "enforce flush ordering interface"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/buffer.rs::pin_eviction_and_flush"
+    - "crates/storage/src/paged.rs::wal_before_data_is_enforced"
+    - "crates/storage/tests/paged.rs::differential_with_tiny_pool_reopens_and_checkpoints"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps: []
+- id: B4
+  title: "Bounded cache and replacement policy"
+  acceptance: "measure hit rate and memory"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/tests/buffer.rs::pin_eviction_and_flush"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Hit and miss counters exist but no hit-rate or memory measurement is recorded"
+    - "Victim selection scans every frame (O(capacity))"
+- id: B5
+  title: "Concurrent buffer stress"
+  acceptance: "verify no lost updates or leaked pins"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/tests/buffer.rs::concurrent_updates"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Stress uses one page; no concurrent eviction across many pages"
+    - "No assertion that pins are not leaked"
+    - "Single global mutex"
+- id: C1
+  title: "Packed B+ tree"
+  acceptance: "test splits, merges and ordered scans"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/index.rs::ordered_differential"
+    - "crates/storage/tests/packed.rs::packed_reopen_and_ranges"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "On-disk packed tree is bulk-built and immutable; splits and merges exist only in the in-memory tree"
+- id: C2
+  title: "Hash and radix indexes"
+  acceptance: "differential lookup tests"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/index.rs::lookup_and_bitmap"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Hash and radix are compared with each other, not with an independent oracle"
+    - "In memory only"
+- id: C3
+  title: "Bitmap indexes"
+  acceptance: "compare set algebra with reference"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/index.rs::lookup_and_bitmap"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Set algebra checked on fixed modular patterns, not randomized inputs"
+- id: C4
+  title: "Index cursor and range semantics"
+  acceptance: "test boundaries and duplicates"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/packed.rs::packed_reopen_and_ranges"
+    - "crates/storage/tests/index.rs::ordered_differential"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Only half-open [lo, hi) ranges; no inclusive or unbounded variants"
+- id: C5
+  title: "Transactional index hooks and integrity checker"
+  acceptance: "verify base/index agreement"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/packed.rs::atomic_index_changes"
+    - "crates/storage/tests/transaction.rs::atomic_and_snapshot"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Index hooks are not wired into the paged engine"
+- id: D1
+  title: "Transaction state machine and undo staging"
+  acceptance: "test invalid transitions"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/tests/transaction.rs::conflicts_and_rollback"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "No explicit state machine or undo staging; misuse is prevented only by commit/rollback consuming the value"
+    - "No invalid-transition tests"
+- id: D2
+  title: "Atomic multi-record write sets"
+  acceptance: "verify abort and commit"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/transaction.rs::atomic_and_snapshot"
+    - "crates/storage/tests/transaction.rs::conflicts_and_rollback"
+    - "crates/storage/tests/paged.rs::process_kill_after_acknowledged_commits"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Transactional API (transaction::Database) is in memory; the durable path takes pre-built batches"
+- id: D3
+  title: "Catalog and constraints"
+  acceptance: "test uniqueness and rollback"
+  state: IN_PROGRESS
+  tests:
+    - "crates/sql/tests/semantics.rs::constraints_and_statement_atomicity"
+    - "crates/sql/tests/semantics.rs::ddl_rules"
+  evidence:
+    - "evidence/2026-12-18-sql-campaign-g.json"
+  gaps:
+    - "Catalog and constraints live in the SQL crate in memory; not durable and not part of storage transactions"
+- id: D4
+  title: "Conservative serializable locking"
+  acceptance: "test deadlocks and predicate conflicts"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/tests/transaction.rs::phantom_conflict"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Uses global commit-epoch validation instead of locking; this deviation needs an ADR"
+    - "No lock order, deadlock or cancellation tests (no locks exist)"
+- id: D5
+  title: "Transaction API and history checker"
+  acceptance: "validate serial schedules"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/tests/transaction.rs::concurrent_retry"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "No history checker that validates schedules against a serial order"
+- id: E1
+  title: "Version chains and timestamps"
+  acceptance: "test snapshot visibility"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/mvcc.rs::visibility_gc"
+    - "crates/storage/tests/recovered.rs::durable_index_and_snapshot"
+    - "crates/storage/tests/recovered.rs::historical_reopen_after_checkpoint"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Version chains are held in memory, not on pages"
+- id: E2
+  title: "Write conflict detection"
+  acceptance: "reject lost updates"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/mvcc.rs::conflict_and_overlay"
+    - "crates/storage/tests/transaction.rs::concurrent_retry"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Conflicts are global (any concurrent commit aborts), not per key"
+    - "No dedicated lost-update test"
+- id: E3
+  title: "Serializable validation or locking integration"
+  acceptance: "reject write skew and phantoms"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/tests/transaction.rs::phantom_conflict"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "No explicit write-skew test"
+    - "Validation and locking are not integrated with the paged engine"
+- id: E4
+  title: "Epoch/version garbage collection"
+  acceptance: "protect long readers"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/mvcc.rs::visibility_gc"
+    - "crates/storage/tests/recovered.rs::version_gc_and_index_visibility"
+    - "crates/storage/tests/recovered.rs::retained_floor_survives_reopen"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps: []
+- id: E5
+  title: "Concurrent histories and model checking"
+  acceptance: "compare against reference semantics"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps:
+    - "Only a retry stress test exists; no concurrent-history generator, reference semantics or model checker"
+- id: F1
+  title: "Framed WAL codec and LSNs"
+  acceptance: "detect torn records"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/wal.rs::every_torn_tail"
+    - "crates/storage/tests/wal.rs::checksum_rejects_corruption"
+    - "crates/storage/tests/paged.rs::interior_wal_corruption_is_reported_and_torn_tail_tolerated"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "A complete final frame with a bad checksum is reported rather than truncated; behaviour under real torn sector writes is unqualified"
+- id: F2
+  title: "Commit protocol and flush barriers"
+  acceptance: "verify acknowledged durability"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/wal.rs::durable_reopen"
+    - "crates/storage/tests/paged.rs::process_kill_after_acknowledged_commits"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Process kill is not power loss"
+    - "fsync per commit; no group commit"
+- id: F3
+  title: "Redo/undo or committed-only replay"
+  acceptance: "verify idempotence"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/paged.rs::torn_page_after_checkpoint_is_repaired_by_redo"
+    - "crates/storage/tests/paged.rs::process_kill_after_acknowledged_commits"
+    - "crates/storage/tests/crash_generation.rs::abrupt_exit_releases_lock_and_recovers"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps: []
+- id: F4
+  title: "Checkpoint and manifest publication"
+  acceptance: "test log truncation safety"
+  state: IMPLEMENTED
+  tests:
+    - "crates/storage/tests/paged.rs::process_kill_at_every_checkpoint_stage"
+    - "crates/storage/tests/crash_boundaries.rs::publication_boundaries"
+    - "crates/storage/tests/generation.rs::generation_switch_and_orphan"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Directory sync is a no-op off Unix; rename durability there is unqualified"
+- id: F5
+  title: "Crash injection across all persistence boundaries"
+  acceptance: "compare recovered committed state"
+  state: IN_PROGRESS
+  tests:
+    - "crates/storage/tests/paged.rs::process_kill_at_every_checkpoint_stage"
+    - "crates/storage/tests/crash_boundaries.rs::publication_boundaries"
+    - "crates/storage/tests/paged.rs::process_kill_after_acknowledged_commits"
+  evidence:
+    - "evidence/2026-12-18-paged-engine.json"
+  gaps:
+    - "Kills happen at named stages, not at every write and fsync"
+    - "No power-loss or fault-injecting filesystem runs (see docs/f-qualification.md)"
+- id: G1
+  title: "Lexer/parser and AST"
+  acceptance: "fuzz malformed input"
+  state: IMPLEMENTED
+  tests:
+    - "crates/sql/tests/semantics.rs::parser_rejects_malformed_and_unsupported"
+    - "crates/sql/tests/semantics.rs::fuzz_never_panics"
+    - "crates/sql/tests/semantics.rs::deepest_accepted_inputs_fit_in_one_mib_of_stack"
+    - "crates/sql/src/lexer.rs::rejects_malformed"
+  evidence:
+    - "evidence/2026-12-18-sql-campaign-g.json"
+  gaps:
+    - "Fuzzing is deterministic random input, not coverage-guided"
+- id: G2
+  title: "Binder, types and catalog resolution"
+  acceptance: "test ambiguity and coercion"
+  state: IMPLEMENTED
+  tests:
+    - "crates/sql/tests/semantics.rs::name_resolution"
+    - "crates/sql/tests/semantics.rs::typing_and_coercion"
+  evidence:
+    - "evidence/2026-12-18-sql-campaign-g.json"
+  gaps: []
+- id: G3
+  title: "DDL/DML and constraints"
+  acceptance: "differential supported SQL"
+  state: IMPLEMENTED
+  tests:
+    - "crates/sql/tests/differential.rs::differential_against_sqlite"
+    - "crates/sql/tests/semantics.rs::constraints_and_statement_atomicity"
+    - "crates/sql/tests/semantics.rs::ddl_rules"
+  evidence:
+    - "evidence/2026-12-18-sql-campaign-g.json"
+  gaps:
+    - "Tables are in memory; not stored on the paged engine"
+- id: G4
+  title: "Relational algebra and null semantics"
+  acceptance: "test three-valued logic"
+  state: IMPLEMENTED
+  tests:
+    - "crates/sql/tests/semantics.rs::three_valued_truth_tables"
+    - "crates/sql/tests/semantics.rs::null_semantics"
+    - "crates/sql/tests/semantics.rs::null_ordering_defaults_and_overrides"
+  evidence:
+    - "evidence/2026-12-18-sql-campaign-g.json"
+  gaps: []
+- id: G5
+  title: "Prepared statements and parameter binding"
+  acceptance: "reject invalid parameters"
+  state: IMPLEMENTED
+  tests:
+    - "crates/sql/tests/semantics.rs::prepared_statements"
+  evidence:
+    - "evidence/2026-12-18-sql-campaign-g.json"
+  gaps: []
+- id: H1
+  title: "Statistics and histograms"
+  acceptance: "measure estimation error"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: H2
+  title: "Logical rewrites"
+  acceptance: "differential semantic equivalence"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: H3
+  title: "Join ordering and physical plan enumeration"
+  acceptance: "compare exhaustive small plans"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: H4
+  title: "Cost calibration and explain"
+  acceptance: "record estimates versus actuals"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: H5
+  title: "Safe runtime reoptimization"
+  acceptance: "verify equivalent output and bounded overhead"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: I1
+  title: "Batch format and scalar reference executor"
+  acceptance: "differential tests"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: I2
+  title: "Vectorized filters/projections"
+  acceptance: "verify null masks and overflow"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: I3
+  title: "Hash/merge joins"
+  acceptance: "test duplicates and skew"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: I4
+  title: "Aggregation, sorting and spilling"
+  acceptance: "enforce memory budgets"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: I5
+  title: "SIMD dispatch with portable fallback"
+  acceptance: "compare results and benchmark"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: J1
+  title: "Immutable segment codec and metadata"
+  acceptance: "round-trip all types"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: J2
+  title: "Dictionary/RLE/delta/bitpack codecs"
+  acceptance: "fuzz decode and verify losslessness"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: J3
+  title: "Zone maps and predicate pushdown"
+  acceptance: "verify no false exclusions"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: J4
+  title: "Columnar scans and transactional delta overlay"
+  acceptance: "verify visibility"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: J5
+  title: "Compaction and segment reclamation"
+  acceptance: "crash and reader safety tests"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: K1
+  title: "Workload telemetry and calibrated cost model"
+  acceptance: "measure overhead"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: K2
+  title: "Representation adapters including LSM"
+  acceptance: "differential logical operations"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: K3
+  title: "Migration snapshot and delta capture"
+  acceptance: "verify no lost changes"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: K4
+  title: "Atomic cutover, recovery and reclamation"
+  acceptance: "crash at each phase"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: K5
+  title: "Hysteresis and budgets"
+  acceptance: "compare adaptive versus fixed workloads"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: L1
+  title: "Typed vectors and distance kernels"
+  acceptance: "compare numerical reference"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: L2
+  title: "Exact kNN"
+  acceptance: "verify ties and filters"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: L3
+  title: "HNSW construction/search"
+  acceptance: "measure recall and latency"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: L4
+  title: "Transactional vector updates/deletes"
+  acceptance: "verify snapshot consistency"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: L5
+  title: "Persistence, rebuild and recall qualification"
+  acceptance: "compare exact oracle"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: M1
+  title: "Vertex/edge schema and adjacency indexes"
+  acceptance: "enforce integrity"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: M2
+  title: "Traversal and path operators"
+  acceptance: "compare reference graphs"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: M3
+  title: "Recursive query integration"
+  acceptance: "test cycles and limits"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: M4
+  title: "Transactional edge/vertex changes"
+  acceptance: "verify snapshot traversal"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: M5
+  title: "Graph benchmarks and adversarial high-degree workloads"
+  acceptance: "as stated in the title"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: N1
+  title: "Canonical document encoding and path semantics"
+  acceptance: "round-trip tests"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: N2
+  title: "Document query and update operators"
+  acceptance: "differential tests"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: N3
+  title: "Secondary path indexes"
+  acceptance: "verify update consistency"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: N4
+  title: "KV API, range scans and conditional writes"
+  acceptance: "linearizability tests where promised"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: N5
+  title: "Cross-model atomic transactions"
+  acceptance: "verify rollback and recovery"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: O1
+  title: "Bounded worker pool and cancellation"
+  acceptance: "test shutdown"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: O2
+  title: "Parallel scans and partitioning"
+  acceptance: "compare serial results"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: O3
+  title: "Parallel joins and aggregates"
+  acceptance: "test skew and determinism"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: O4
+  title: "Backpressure and spill coordination"
+  acceptance: "enforce resource budgets"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: O5
+  title: "Scaling benchmarks and race/deadlock stress"
+  acceptance: "as stated in the title"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: P1
+  title: "Global and per-query accounting"
+  acceptance: "test budget enforcement"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: P2
+  title: "Arena/slab allocation"
+  acceptance: "verify lifetimes and reclamation"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: P3
+  title: "Adaptive cache allocation"
+  acceptance: "benchmark fixed baseline"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: P4
+  title: "Prefetch and admission policies"
+  acceptance: "measure benefit and overhead"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: P5
+  title: "Pressure and OOM handling"
+  acceptance: "test graceful failure and cleanup"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: Q1
+  title: "Embedded public API and compatibility tests"
+  acceptance: "as stated in the title"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: Q2
+  title: "CLI and import/export"
+  acceptance: "verify round-trip"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: Q3
+  title: "Optional network protocol and bounded framing"
+  acceptance: "fuzz inputs"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: Q4
+  title: "Authentication/TLS and authorization for network mode"
+  acceptance: "test denial paths"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: Q5
+  title: "Packaging and cross-platform integration"
+  acceptance: "verify clean install"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: R1
+  title: "Specify failure model and replicated log"
+  acceptance: "test deterministic application"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: R2
+  title: "Consensus and durable quorum commits"
+  acceptance: "test elections and partitions"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: R3
+  title: "Snapshot transfer and catch-up"
+  acceptance: "verify integrity and restart"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: R4
+  title: "Shard routing and cross-shard transaction protocol"
+  acceptance: "test atomicity or explicitly restrict scope"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: R5
+  title: "Distributed fault qualification"
+  acceptance: "test failover, stale leaders and membership changes"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: S1
+  title: "Formalize page, transaction and recovery invariants"
+  acceptance: "model small states"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: S2
+  title: "Differential and property test expansion"
+  acceptance: "preserve failing seeds"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: S3
+  title: "Fuzz parsers, codecs and network boundaries"
+  acceptance: "triage crashes"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: S4
+  title: "Adversarial concurrency and crash campaigns"
+  acceptance: "independent oracle"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: S5
+  title: "Evidence audit and confidence propagation"
+  acceptance: "close or disclose all obligations"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: T1
+  title: "Reproducible benchmark harness and pinned baselines"
+  acceptance: "as stated in the title"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: T2
+  title: "OLTP and analytical comparisons"
+  acceptance: "publish raw data"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: T3
+  title: "Graph/vector and adaptive workload comparisons"
+  acceptance: "report recall and overhead"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: T4
+  title: "Cross-platform release qualification, upgrade and recovery tests"
+  acceptance: "as stated in the title"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []
+- id: T5
+  title: "Release candidate audit, documentation and approval handoff"
+  acceptance: "as stated in the title"
+  state: NOT_STARTED
+  tests: []
+  evidence: []
+  gaps: []

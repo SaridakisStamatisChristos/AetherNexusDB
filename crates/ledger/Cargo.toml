@@ -1,0 +1,10 @@
+[package]
+name = "nexus-ledger"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+license = "Apache-2.0"
+description = "Parses, validates and renders the AetherNexusDB gate ledger"
+publish = false
+
+[dependencies]
