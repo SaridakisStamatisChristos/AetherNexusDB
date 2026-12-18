@@ -15,7 +15,10 @@ fn repository_ledger_is_valid_and_rendered() {
     let gates = repo_ledger();
     let errs = validate(&gates, &root());
     assert!(errs.is_empty(), "ledger problems:\n{}", errs.join("\n"));
-    let md = std::fs::read_to_string(root().join("LEDGER.md")).unwrap_or_default();
+    // Windows checkouts may convert line endings; compare content, not newline style.
+    let md = std::fs::read_to_string(root().join("LEDGER.md"))
+        .unwrap_or_default()
+        .replace("\r\n", "\n");
     assert!(
         md == render(&gates),
         "LEDGER.md is stale; run `cargo run -p nexus-ledger`"

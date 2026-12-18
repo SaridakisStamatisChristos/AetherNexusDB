@@ -30,7 +30,12 @@ fn main() -> ExitCode {
     let md = nexus_ledger::render(&gates);
     let path = root.join("LEDGER.md");
     if check {
-        if std::fs::read_to_string(&path).ok().as_deref() != Some(md.as_str()) {
+        if std::fs::read_to_string(&path)
+            .ok()
+            .map(|t| t.replace("\r\n", "\n"))
+            .as_deref()
+            != Some(md.as_str())
+        {
             eprintln!("LEDGER.md is stale; run `cargo run -p nexus-ledger`");
             return ExitCode::FAILURE;
         }
