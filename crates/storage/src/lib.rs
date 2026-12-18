@@ -1,4 +1,5 @@
 pub mod paged;
+pub mod platform;
 pub mod recovered;
 pub mod generation;
 pub mod wal;

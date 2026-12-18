@@ -222,16 +222,7 @@ fn wal_path(dir: &Path, n: u64) -> PathBuf {
     dir.join(format!("wal-{n:020}"))
 }
 
-#[cfg(unix)]
-fn sync_dir(p: &Path) -> Result<()> {
-    File::open(p)?.sync_all()?;
-    Ok(())
-}
-#[cfg(not(unix))]
-fn sync_dir(_: &Path) -> Result<()> {
-    // Directory sync is unavailable; durability of renames is unqualified on this platform.
-    Ok(())
-}
+use crate::platform::{replace_durably, sync_dir};
 
 fn read_manifest(dir: &Path) -> Result<Option<(u64, u64)>> {
     let p = dir.join(MANIFEST);
@@ -265,8 +256,7 @@ fn write_manifest(dir: &Path, wal: u64, base: u64) -> Result<()> {
     f.write_all(&b)?;
     f.sync_all()?;
     drop(f);
-    fs::rename(&tmp, dir.join(MANIFEST))?;
-    sync_dir(dir)
+    replace_durably(&tmp, &dir.join(MANIFEST))
 }
 
 fn open_rw(p: &Path) -> Result<File> {

@@ -16,10 +16,7 @@ const INDEX_PAGES:u64=1<<32;
 fn marker(dir:&Path,n:u64)->PathBuf{dir.join(format!("commit-{n:020}"))}
 fn open_log(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).open(p)?)}
 fn create(p:&Path)->Result<File>{Ok(OpenOptions::new().read(true).write(true).create_new(true).open(p)?)}
-#[cfg(unix)]
-fn sync_dir(p:&Path)->Result<()>{File::open(p)?.sync_all()?;Ok(())}
-#[cfg(not(unix))]
-fn sync_dir(_: &Path)->Result<()>{Ok(())}
+use crate::platform::sync_dir;
 #[cfg(not(windows))]
 fn durable_rename(from:&Path,to:&Path)->Result<()>{fs::rename(from,to)?;Ok(())}
 #[cfg(windows)]
