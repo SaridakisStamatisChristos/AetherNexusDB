@@ -35,6 +35,11 @@ const LIVE: u8 = 1;
 const RECORD_HEADER: usize = 1 + 8 + 4 + 4;
 const GENERATION: u32 = 1;
 
+/// True when `r` can be stored: key within `MAX_KEY` and header + key + value within one page.
+pub fn record_fits(r: &Record) -> bool {
+    r.key.len() <= MAX_KEY && RECORD_HEADER + r.key.len() + r.value.len() <= MAX_PAYLOAD
+}
+
 fn page(slot: u64) -> PageId {
     PageId {
         slot,
@@ -624,6 +629,11 @@ impl PagedStore {
     /// (hits, misses, resident pages) of the buffer pool.
     pub fn pool_stats(&self) -> Result<(u64, u64, usize)> {
         self.lock()?.pool.stats()
+    }
+
+    /// Full buffer-pool measurement (hits, misses, evictions, resident pages and payload bytes).
+    pub fn pool_measure(&self) -> Result<buffer::PoolStats> {
+        self.lock()?.pool.measure()
     }
 }
 

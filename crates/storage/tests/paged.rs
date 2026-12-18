@@ -8,6 +8,15 @@ use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Tests here open and close stores while two of them spawn child processes. A forked child
+/// briefly holds a duplicate of every open descriptor, including the store's `owner.oslock`,
+/// until it execs; a reopen in that window fails with `WouldBlock`. Running these tests one at a
+/// time keeps a spawn from overlapping another test's close-then-reopen.
+static SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+fn serial() -> std::sync::MutexGuard<'static, ()> {
+    SERIAL.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("nexus-paged-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -85,6 +94,7 @@ fn contents(db: &PagedStore) -> BTreeMap<RecordId, Record> {
 
 #[test]
 fn reopen_delete_and_slot_reuse() {
+    let _serial = serial();
     let dir = temp("basic");
     let db = open(&dir, 8);
     db.commit(vec![
@@ -129,6 +139,7 @@ fn reopen_delete_and_slot_reuse() {
 
 #[test]
 fn oversized_and_empty_batches() {
+    let _serial = serial();
     let dir = temp("bounds");
     let db = open(&dir, 4);
     assert!(db
@@ -154,6 +165,7 @@ fn oversized_and_empty_batches() {
 
 #[test]
 fn differential_with_tiny_pool_reopens_and_checkpoints() {
+    let _serial = serial();
     for seed in 1..=6u64 {
         let dir = temp(&format!("diff-{seed}"));
         let mut model = BTreeMap::new();
@@ -243,6 +255,7 @@ fn expected(seed: u64, stop: u64) -> BTreeMap<RecordId, Record> {
 
 #[test]
 fn process_kill_after_acknowledged_commits() {
+    let _serial = serial();
     for (seed, stop, every) in [(1, 0, 0), (2, 17, 0), (3, 63, 10), (4, 99, 7), (5, 150, 25)] {
         let dir = temp(&format!("kill-{seed}"));
         run_child(&dir, seed, stop, every, "");
@@ -263,6 +276,7 @@ fn process_kill_after_acknowledged_commits() {
 
 #[test]
 fn process_kill_at_every_checkpoint_stage() {
+    let _serial = serial();
     for stage in [
         "pages-synced",
         "wal-created",
@@ -306,6 +320,7 @@ fn corrupt_page(dir: &Path, slot: u64) {
 
 #[test]
 fn torn_page_after_checkpoint_is_repaired_by_redo() {
+    let _serial = serial();
     let dir = temp("torn-redo");
     let db = open(&dir, 2);
     db.commit(vec![Mutation::Put(RecordId(5), rec(5, b"old"))])
@@ -325,6 +340,7 @@ fn torn_page_after_checkpoint_is_repaired_by_redo() {
 
 #[test]
 fn damage_not_covered_by_wal_is_reported() {
+    let _serial = serial();
     let dir = temp("torn-uncovered");
     let db = open(&dir, 2);
     db.commit(vec![Mutation::Put(RecordId(5), rec(5, b"kept"))])
@@ -341,6 +357,7 @@ fn damage_not_covered_by_wal_is_reported() {
 
 #[test]
 fn interior_wal_corruption_is_reported_and_torn_tail_tolerated() {
+    let _serial = serial();
     let dir = temp("wal-corrupt");
     let db = open(&dir, 2);
     db.commit(vec![Mutation::Put(RecordId(1), rec(1, b"one"))])
@@ -370,6 +387,7 @@ fn interior_wal_corruption_is_reported_and_torn_tail_tolerated() {
 
 #[test]
 fn corrupt_manifest_is_reported() {
+    let _serial = serial();
     let dir = temp("manifest");
     drop(open(&dir, 2));
     let mut b = std::fs::read(dir.join("MANIFEST")).unwrap();

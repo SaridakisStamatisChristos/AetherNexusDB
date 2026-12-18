@@ -1,4 +1,5 @@
 pub mod paged;
+pub mod paged_txn;
 pub mod platform;
 pub mod recovered;
 pub mod generation;
